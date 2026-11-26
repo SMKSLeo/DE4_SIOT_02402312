@@ -10,28 +10,34 @@ supabase/
     device-ingest/               node JSON: self-tests and sessions (upsert by session UUID)
     device-raw/                  node HSR1 raw files -> Storage
     whoop-webhook/               signed WHOOP events -> fetch changed record
-    whoop-oauth/                 one-time WHOOP connection (signed state)
+    whoop-oauth/                 one-time WHOOP connection (single-use 8-character state)
     _shared/                     auth, validation, HSR check, crypto (+ Deno tests)
   tests/                         stubs + smoke test for plain PostgreSQL / PGlite
 ```
 
 ## Set up (once)
 
-1. Create a project at supabase.com (region: London). Note the project ref.
+1. Create a project at supabase.com (a UK or EU region). Note the project ref.
 2. Install the Supabase CLI and link: `supabase link --project-ref <ref>` (run inside `server/`).
-3. Apply the schema: `supabase db push`.
-4. Secrets for the functions (never in git):
+3. Apply the schema: `supabase db push`. Recent CLI versions target a local Docker stack
+   by default; if it says so, run `supabase db push --remote` (or `--linked` on older
+   versions) to push to the linked project. Run it again after pulling new migrations.
+4. Secrets for the functions (never in git), in the dashboard under Edge Functions →
+   Secrets, or:
    ```bash
-   supabase secrets set WHOOP_CLIENT_ID=... WHOOP_CLIENT_SECRET=... WHOOP_STATE_SECRET=$(openssl rand -hex 32)
+   supabase secrets set WHOOP_CLIENT_ID=... WHOOP_CLIENT_SECRET=...
    ```
    `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` are provided to functions by the platform.
-5. Deploy: `supabase functions deploy device-ingest device-raw whoop-webhook whoop-oauth`.
+   (`WHOOP_STATE_SECRET` from earlier versions is no longer used and can be deleted.)
+5. Deploy: `supabase functions deploy --use-api` (all four; `--use-api` avoids Docker).
 6. Register the node: `python tools/new_device_token.py hs-node-01 A01`, run the printed
    SQL in the SQL editor, put the token and the two function URLs in `secrets.h`.
 7. WHOOP (developer.whoop.com): create an app with redirect URI
    `https://<ref>.supabase.co/functions/v1/whoop-oauth` and webhook URL
-   `https://<ref>.supabase.co/functions/v1/whoop-webhook` (model v2). Then
-   `python tools/whoop_link.py A01` and open the link once.
+   `https://<ref>.supabase.co/functions/v1/whoop-webhook` (model v2), scopes recovery,
+   cycles, sleep, workout and profile. Then, with `SUPABASE_URL`,
+   `SUPABASE_SERVICE_ROLE_KEY` and `WHOOP_CLIENT_ID` set, `python tools/whoop_link.py A01`
+   and open the printed link within 10 minutes (it works once).
 8. History: `python tools/import_myjumplab.py export.csv --athlete A01 --push`.
 
 ## Check it

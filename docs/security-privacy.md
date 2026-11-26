@@ -25,7 +25,8 @@ Testing anyone else needs their consent and an anonymised code.
 | Database | Unauthorised reads | Row Level Security on every table; signed-in users read only with an administrator-set team role; the anon key reads only `published_cmj_daily` (daily CMJ means by code) |
 | Service-role key | Leak gives full access | Used only server-side (Edge Functions, dashboard backend, scheduled job) from platform secrets; never in the firmware, the browser or git |
 | WHOOP webhook | Forged events, replays, duplicates | HMAC-SHA256 signature over timestamp + raw body, 5-minute replay window, de-duplication by `trace_id` |
-| WHOOP OAuth | Forged callback, token theft | Signed, expiring `state`; tokens stored server-side in a table with no RLS policies (service role only) |
+| WHOOP OAuth | Forged or replayed callback, token theft | Random 8-character `state` stored server-side, single use, 10-minute expiry; tokens stored server-side in a table with no RLS policies (service role only); only the WHOOP user ID is kept from the profile |
+| WHOOP token refresh | Two refreshers invalidating each other's rotated tokens | 30-second lease on the token row (`claim_whoop_refresh`), shared by the webhook and the daily job; retry once on 401 |
 | Secrets in git | Accidental commit | `secrets.h`, `.env`, `.streamlit/secrets.toml` are git-ignored; templates are committed instead |
 | Raw files | Malformed upload | Size limits; HSR1 magic, layout and CRC checked; session must exist and belong to the device |
 | Node | Lost or stolen | It stores no personal data beyond queued jump data; the device token can be revoked (`devices.active = false`) |

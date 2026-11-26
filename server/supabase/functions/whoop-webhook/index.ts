@@ -10,7 +10,7 @@
 import { hmacSha256Base64, timingSafeEqual } from "../_shared/crypto.ts";
 import { error, json, readBody } from "../_shared/http.ts";
 import { serviceClient } from "../_shared/supabase.ts";
-import { resourcePath, tokenFor, WHOOP_API } from "../_shared/whoop.ts";
+import { resourcePath, tokenFor, whoopGet } from "../_shared/whoop.ts";
 
 const MAX_SKEW_MS = 5 * 60 * 1000;
 
@@ -32,16 +32,10 @@ async function handleEvent(event: { user_id: number; id: string; type: string; t
     if (!token) return void (await mark("error", "no token for user"));
     if (target.kind === "recovery") {
       // Recovery is fetched through its cycle: sleep -> cycle_id -> /v2/cycle/{id}/recovery
-      const sleepRes = await fetch(`${WHOOP_API}${target.path}`, {
-        headers: { Authorization: `Bearer ${token.access_token}` },
-      });
-      if (!sleepRes.ok) throw new Error(`sleep fetch ${sleepRes.status}`);
-      const sleep = await sleepRes.json();
-      const recRes = await fetch(`${WHOOP_API}/v2/cycle/${sleep.cycle_id}/recovery`, {
-        headers: { Authorization: `Bearer ${token.access_token}` },
-      });
-      if (!recRes.ok) throw new Error(`recovery fetch ${recRes.status}`);
-      const rec = await recRes.json();
+      // deno-lint-ignore no-explicit-any
+      const sleep = (await whoopGet(db, event.user_id, target.path)) as any;
+      // deno-lint-ignore no-explicit-any
+      const rec = (await whoopGet(db, event.user_id, `/v2/cycle/${sleep.cycle_id}/recovery`)) as any;
       await db.from("whoop_records").upsert({
         kind: "recovery",
         whoop_id: String(event.id),
@@ -53,11 +47,8 @@ async function handleEvent(event: { user_id: number; id: string; type: string; t
         updated_at: new Date().toISOString(),
       });
     } else {
-      const res = await fetch(`${WHOOP_API}${target.path}`, {
-        headers: { Authorization: `Bearer ${token.access_token}` },
-      });
-      if (!res.ok) throw new Error(`fetch ${res.status}`);
-      const rec = await res.json();
+      // deno-lint-ignore no-explicit-any
+      const rec = (await whoopGet(db, event.user_id, target.path)) as any;
       await db.from("whoop_records").upsert({
         kind: target.kind,
         whoop_id: String(event.id),

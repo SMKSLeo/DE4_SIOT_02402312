@@ -62,6 +62,29 @@ do $$ begin
   if (select load_au from public.training_sessions limit 1) <> 560 then raise exception 'load_au wrong'; end if;
 end $$;
 
+-- WHOOP: one-time 8-character OAuth state, and the refresh lease.
+insert into public.whoop_oauth_states (state, athlete_id, expires_at)
+select 'Ab3dE5gH', id, now() + interval '10 minutes' from public.athletes where code = 'A01';
+do $$ begin
+  begin
+    insert into public.whoop_oauth_states (state, athlete_id, expires_at)
+    select 'A01.1795.sig', id, now() from public.athletes where code = 'A01';
+    raise exception 'state that is not 8 alphanumerics accepted';
+  exception when check_violation then null;
+  end;
+end $$;
+insert into public.whoop_tokens (athlete_id, whoop_user_id, access_token, refresh_token, expires_at)
+select id, 12345, 'access', 'refresh', now() from public.athletes where code = 'A01';
+do $$
+declare v uuid;
+begin
+  select id into v from public.athletes where code = 'A01';
+  if not public.claim_whoop_refresh(v, 30) then raise exception 'first refresh claim failed'; end if;
+  if public.claim_whoop_refresh(v, 30) then raise exception 'second claim succeeded while the lease is held'; end if;
+  update public.whoop_tokens set refresh_lock_until = now() - interval '1 second' where athlete_id = v;
+  if not public.claim_whoop_refresh(v, 30) then raise exception 'expired lease could not be reclaimed'; end if;
+end $$;
+
 -- RLS: a signed-in user without a team role sees nothing; a coach sees rows.
 set role authenticated;
 select set_config('request.jwt.claims', '{"app_metadata": {"role": "viewer"}}', false);
@@ -83,12 +106,33 @@ do $$ begin
   exception when insufficient_privilege then null;
   end;
   if (select count(*) from public.published_cmj_daily) <> 1 then raise exception 'anon cannot read published view'; end if;
+  begin
+    perform 1 from public.whoop_oauth_states;
+    raise exception 'anon can read OAuth states';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    perform public.claim_whoop_refresh(gen_random_uuid(), 30);
+    raise exception 'anon can call claim_whoop_refresh';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+reset role;
+set role authenticated;
+select set_config('request.jwt.claims', '{"app_metadata": {"role": "coach"}}', false);
+do $$ begin
+  begin
+    perform 1 from public.whoop_oauth_states;
+    raise exception 'signed-in users can read OAuth states';
+  exception when insufficient_privilege then null;
+  end;
 end $$;
 reset role;
 
 select public.erase_athlete('A01');
 do $$ begin
-  if exists (select 1 from public.cmj_jumps) or exists (select 1 from public.athletes) then
+  if exists (select 1 from public.cmj_jumps) or exists (select 1 from public.athletes)
+     or exists (select 1 from public.whoop_tokens) or exists (select 1 from public.whoop_oauth_states) then
     raise exception 'erase_athlete left data behind';
   end if;
 end $$;

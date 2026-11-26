@@ -8,21 +8,55 @@ last few days again (reconciliation).
 Signature (developer.whoop.com/docs/developing/webhooks):
     base64( HMAC-SHA256( client_secret, X-WHOOP-Signature-Timestamp + raw_body ) )
 The timestamp is in milliseconds since the Unix epoch.
+
+OAuth (developer.whoop.com/docs/developing/oauth): a self-generated state must
+be exactly eight characters, and every refresh rotates the refresh token and
+invalidates the old access token. States are therefore stored server-side
+(whoop_oauth_states), and refreshes are serialised with a lease on the token
+row (claim_whoop_refresh), shared with the whoop-webhook Edge Function.
 """
 
 from __future__ import annotations
 
 import base64
+import datetime as dt
 import hashlib
 import hmac
+import secrets
+import string
 import time
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
+from urllib.parse import urlencode
 
 import pandas as pd
 import requests
 
 API = "https://api.prod.whoop.com/developer"
 TOKEN_URL = "https://api.prod.whoop.com/oauth/oauth2/token"
+AUTH_URL = "https://api.prod.whoop.com/oauth/oauth2/auth"
+SCOPES = "offline read:recovery read:sleep read:cycles read:workout read:profile"
+
+STATE_ALPHABET = string.ascii_letters + string.digits
+STATE_TTL = dt.timedelta(minutes=10)
+REFRESH_MARGIN = dt.timedelta(minutes=5)
+LEASE_S = 30
+
+
+def new_state() -> str:
+    """Random 8-character OAuth state (62^8 ≈ 2·10^14 values; single use, 10-minute life)."""
+    return "".join(secrets.choice(STATE_ALPHABET) for _ in range(8))
+
+
+def authorize_url(client_id: str, redirect_uri: str, state: str) -> str:
+    return f"{AUTH_URL}?" + urlencode(
+        {
+            "client_id": client_id,
+            "redirect_uri": redirect_uri,
+            "response_type": "code",
+            "scope": SCOPES,
+            "state": state,
+        }
+    )
 
 
 def expected_signature(raw_body: bytes, timestamp_ms: str, secret: str) -> str:
@@ -50,7 +84,11 @@ def verify_signature(
 
 
 def refresh_token(client_id: str, client_secret: str, refresh: str) -> dict:
-    """Exchange a refresh token (requires the 'offline' scope) for new tokens."""
+    """Exchange a refresh token (requires the 'offline' scope) for new tokens.
+
+    Call it through ensure_fresh: WHOOP rotates the refresh token, so two
+    callers refreshing at once leave one of them with invalid tokens.
+    """
     r = requests.post(
         TOKEN_URL,
         data={
@@ -64,6 +102,66 @@ def refresh_token(client_id: str, client_secret: str, refresh: str) -> dict:
     )
     r.raise_for_status()
     return r.json()
+
+
+def _expires(row: dict) -> dt.datetime:
+    return dt.datetime.fromisoformat(str(row["expires_at"]).replace("Z", "+00:00"))
+
+
+def is_fresh(row: dict, now: dt.datetime) -> bool:
+    return _expires(row) - now > REFRESH_MARGIN
+
+
+def ensure_fresh(
+    db,
+    row: dict,
+    refresh: Callable[[str], dict],
+    *,
+    sleep: Callable[[float], None] = time.sleep,
+    now: Callable[[], dt.datetime] = lambda: dt.datetime.now(dt.timezone.utc),
+    wait_s: float = 1.0,
+    tries: int = 20,
+) -> dict:
+    """Return a usable token row; only the holder of the refresh lease refreshes.
+
+    `db` needs select/update/rpc as in SupabaseRest; `refresh(refresh_token)`
+    returns WHOOP's token response. Mirrors ensureFresh in
+    server/supabase/functions/_shared/whoop.ts.
+    """
+    athlete = row["athlete_id"]
+    flt = {"athlete_id": f"eq.{athlete}"}
+
+    def read() -> dict:
+        df = db.select("whoop_tokens", {"select": "*", **flt})
+        return df.iloc[0].to_dict() if len(df) else row
+
+    if is_fresh(row, now()):
+        return row
+    for _ in range(tries):
+        if db.rpc("claim_whoop_refresh", {"p_athlete": athlete, "p_lease_s": LEASE_S}) is True:
+            try:
+                current = read()
+                if is_fresh(current, now()):
+                    db.update("whoop_tokens", flt, {"refresh_lock_until": None})
+                    return current
+                t = refresh(current["refresh_token"])
+                fields = {
+                    "access_token": t["access_token"],
+                    "refresh_token": t.get("refresh_token") or current["refresh_token"],
+                    "expires_at": (now() + dt.timedelta(seconds=t.get("expires_in", 3600))).isoformat(),
+                    "refresh_lock_until": None,
+                    "updated_at": now().isoformat(),
+                }
+                db.update("whoop_tokens", flt, fields)
+                return {**current, **fields}
+            except Exception:
+                db.update("whoop_tokens", flt, {"refresh_lock_until": None})
+                raise
+        sleep(wait_s)
+        current = read()
+        if is_fresh(current, now()):
+            return current
+    raise TimeoutError("timed out waiting for another WHOOP token refresh")
 
 
 def paginate(

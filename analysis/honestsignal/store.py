@@ -1,8 +1,14 @@
 """Thin client for the Supabase REST API (PostgREST), plus a local demo store.
 
-Server-side code (dashboard backend, scheduled job) uses the service-role key
-from an environment variable or Streamlit secrets; it is never sent to a
-browser. Without credentials the dashboard runs on synthetic demo data.
+Server-side code (dashboard backend, scheduled job, import tools) uses a
+server key from an environment variable or Streamlit secrets; it is never sent
+to a browser. Both Supabase key formats work:
+
+- legacy JWT keys (service_role): sent as `apikey` and `Authorization: Bearer`;
+- new secret keys (`sb_secret_...`): sent as `apikey` only, because they are
+  not JWTs and the API gateway rejects them in the Authorization header.
+
+Without credentials the dashboard runs on synthetic demo data.
 """
 
 from __future__ import annotations
@@ -22,11 +28,14 @@ class SupabaseRest:
 
     @classmethod
     def from_env(cls) -> SupabaseRest | None:
-        url, key = os.environ.get("SUPABASE_URL"), os.environ.get("SUPABASE_SERVICE_ROLE_KEY")
+        url = os.environ.get("SUPABASE_URL")
+        key = os.environ.get("SUPABASE_SECRET_KEY") or os.environ.get("SUPABASE_SERVICE_ROLE_KEY")
         return cls(url.rstrip("/"), key) if url and key else None
 
     def _headers(self, extra: dict | None = None) -> dict:
-        h = {"apikey": self.key, "Authorization": f"Bearer {self.key}", "Content-Type": "application/json"}
+        h = {"apikey": self.key, "Content-Type": "application/json"}
+        if not self.key.startswith("sb_"):
+            h["Authorization"] = f"Bearer {self.key}"
         if extra:
             h.update(extra)
         return h
@@ -52,6 +61,18 @@ class SupabaseRest:
             headers=self._headers({"Prefer": prefer}),
             params=params,
             json=rows,
+            timeout=self.timeout,
+        )
+        r.raise_for_status()
+        return r.json()
+
+    def update(self, table: str, filters: dict, fields: dict) -> list[dict]:
+        """PATCH rows matching PostgREST filters, e.g. {"athlete_id": "eq.<uuid>"}."""
+        r = requests.patch(
+            f"{self.url}/rest/v1/{table}",
+            headers=self._headers({"Prefer": "return=representation"}),
+            params=filters,
+            json=fields,
             timeout=self.timeout,
         )
         r.raise_for_status()

@@ -15,6 +15,7 @@ dependencies = [
   "pandas>=2.1",
   "scipy>=1.11",
   "requests>=2.31",
+  "tzdata>=2024.1",  # zoneinfo needs it on Windows (no system time-zone database)
 ]
 
 [project.optional-dependencies]

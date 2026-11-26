@@ -126,8 +126,15 @@ background.
 
 ## `GET whoop-oauth`
 
-OAuth redirect URI. The `state` parameter is `<athlete code>.<expiry>.<HMAC>`, signed
-with `WHOOP_STATE_SECRET` by `tools/whoop_link.py`; tokens are stored server-side only.
+OAuth redirect URI. WHOOP requires a self-generated `state` to be exactly eight
+characters, too short for a signature, so `tools/whoop_link.py` stores a random
+8-character state (A–Z, a–z, 0–9) in `whoop_oauth_states` with the athlete it belongs
+to and a 10-minute expiry. The function accepts a state once (it is marked used in the
+same update that checks it) and only before it expires; tokens are stored server-side
+only. WHOOP rotates the refresh token on every refresh and invalidates the old access
+token, so refreshes take a 30-second lease on the token row (`claim_whoop_refresh`);
+the webhook and the daily job share it, and a caller that loses the lease waits for the
+holder's new token instead of refreshing again.
 
 ## Published REST data
 
