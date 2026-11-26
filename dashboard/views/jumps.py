@@ -57,7 +57,7 @@ else:
         f"{mdc(per_jump, 6):.1f} cm",
         help=f"Video alone: {mdc(TE_WITHIN_SESSION_CM, 6):.1f} cm",
     )
-    st.altair_chart(charts.bland_altman(pairs), use_container_width=True)
+    st.altair_chart(charts.bland_altman(pairs), width="stretch")
     node_jumps = jumps[jumps["source"] == "node"]
     video_jumps = jumps[jumps["source"] == "video"]
     decision = go_no_go(pairs, detected=len(pairs), attempted=max(len(video_jumps), len(pairs)))
