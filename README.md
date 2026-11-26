@@ -40,9 +40,10 @@ Details and design decisions: [`docs/architecture.md`](docs/architecture.md) and
 | [`firmware/node/`](firmware/node/) | Sensing node: FIFO capture at 800 Hz, streaming CMJ detector, measured sample rate, PSRAM raw capture, flash queue, verified-TLS upload | compiled in CI; awaiting hardware validation |
 | [`firmware/node/src/hs_core/`](firmware/node/src/hs_core/) | Portable C++ core: BMI270 map, detector, HSR1 format, JSON writer | 19 host unit tests (`-Werror -Wconversion`) |
 | [`server/supabase/`](server/supabase/) | Schema with constraints and row-level security; Edge Functions for the node and WHOOP | Deno type-check and tests; migrations + smoke test on PostgreSQL |
-| [`analysis/`](analysis/) | `honestsignal` package: detector reference, phase analysis, simulator, reliability, Bland–Altman, baselines, fusion | 35 pytest tests, including a C++ ↔ Python detector cross-check |
+| [`analysis/`](analysis/) | `honestsignal` package: detector reference, phase analysis, simulator, reliability, Bland–Altman, node–video pairing, baselines, fusion, de-identification | 73 pytest tests, including a C++ ↔ Python detector cross-check |
 | [`dashboard/`](dashboard/) | Coach and athlete interface (Streamlit), demo mode on synthetic data | rendered headless in CI |
-| [`tools/`](tools/) | Device tokens, WHOOP link, My Jump Lab import, daily job, CA header | |
+| [`tools/`](tools/) | Device tokens, WHOOP link, My Jump Lab import, video-label pairing, daily job, public-data export, report reproduction, CA header | |
+| [`data/public/`](data/public/) | De-identified data released for the report, with a datasheet and manifest | every file passes an allowlist check before it is written |
 | [`docs/`](docs/) | Architecture, protocol, data formats, validation, security and privacy | |
 | [`report/`](report/) | LaTeX source of the report (IEEE format) | |
 
@@ -71,6 +72,16 @@ pytest analysis/tests                 # Python tests (includes the C++ cross-che
 streamlit run dashboard/app.py        # demo mode without credentials
 ```
 
+**Reproduce the report's numbers and figures** from the released data:
+
+```bash
+pip install -e "analysis[plots]"
+python tools/reproduce.py             # writes report/generated/numbers.tex and report/figures/
+```
+
+The report quotes numbers through the macros in `numbers.tex`, so text, tables and
+figures come from the same computation.
+
 **Set up the backend** — [`server/README.md`](server/README.md).
 
 ## Measurement protocol
@@ -81,9 +92,12 @@ Full procedure: [`docs/protocol.md`](docs/protocol.md).
 
 ## Data, privacy and security
 
-No personal data are committed: the repository holds code, documentation and synthetic
-data only. Real data live in Supabase under a pseudonymous athlete code with row-level
-security; video stays on the athlete's phone. Device tokens are stored as hashes, TLS
+The full data live in Supabase under a pseudonymous athlete code with row-level
+security; video stays on the athlete's phone. The repository holds code, documentation,
+synthetic data and, in [`data/public/`](data/public/), only what the athlete (the author)
+has chosen to release for the report: dates without clock times, no free text, no body
+weight, no identifiers, each file rebuilt from an allowlist and checked before it is
+written ([datasheet](data/public/DATASHEET.md)). Device tokens are stored as hashes, TLS
 certificates are verified on the node, WHOOP webhooks are HMAC-checked. The anon API key
 can read only the published daily CMJ means. See
 [`docs/security-privacy.md`](docs/security-privacy.md).

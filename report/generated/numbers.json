@@ -1,0 +1,15 @@
+{
+  "MjlJumps": 55,
+  "MjlSessions": 15,
+  "MjlExcluded": 1,
+  "MjlFirst": "2026-09-04",
+  "MjlLast": "2026-11-17",
+  "TE": 1.69,
+  "TEdof": 38,
+  "TEsessions": 10,
+  "CV": 3.2,
+  "MDCone": 4.7,
+  "MDCsix": 1.9,
+  "FrameCm": 0.66,
+  "_te_exact": 1.688339
+}

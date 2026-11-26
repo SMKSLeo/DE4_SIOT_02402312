@@ -13,6 +13,9 @@ pytest analysis/tests
 | `rawfile` | HSR1 reader and writer |
 | `reliability` | typical error, minimal detectable change, combined error |
 | `agreement` | Bland–Altman with confidence intervals, leave-one-day-out calibration, go/no-go (`hs-validate`) |
+| `pairing` | order-preserving pairing of video labels with node jumps (copes with misses and false triggers) |
+| `myjumplab` | parse and clean My Jump Lab exports (time zone per place, recomputed heights, outlier flag) |
+| `public` | allowlist-based de-identified tables for `data/public/`, with a gate that refuses identifying values |
 | `baseline` | warm-up rule, count-based baseline, EWMA, Kalman level, change calls |
 | `readiness` | per-domain daily summary against personal noise and training intent |
 | `checkin` | parse and validate the pasted morning check-in |

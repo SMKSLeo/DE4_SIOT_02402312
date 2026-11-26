@@ -78,6 +78,19 @@ class SupabaseRest:
         r.raise_for_status()
         return r.json()
 
+    def delete(self, table: str, filters: dict) -> list[dict]:
+        """DELETE rows matching PostgREST filters; an empty filter is refused."""
+        if not filters:
+            raise ValueError("refusing to delete without a filter")
+        r = requests.delete(
+            f"{self.url}/rest/v1/{table}",
+            headers=self._headers({"Prefer": "return=representation"}),
+            params=filters,
+            timeout=self.timeout,
+        )
+        r.raise_for_status()
+        return r.json() if r.content else []
+
     def rpc(self, fn: str, args: dict) -> object:
         r = requests.post(
             f"{self.url}/rest/v1/rpc/{fn}", headers=self._headers(), json=args, timeout=self.timeout
