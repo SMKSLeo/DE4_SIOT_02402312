@@ -623,10 +623,11 @@ static const char* buildJson(bool forUpload) {
   };
   if (forUpload) add("{\"type\":\"selftest\",\"device_id\":\"%s\",\"payload\":", HS_DEVICE_ID);
   add("{\"fw\":\"%s\",\"device_id\":\"%s\",\"imu_addr\":%u,\"odr_hz\":%.3f,\"gravity_g\":%.4f,"
-      "\"fifo_overflow\":%s,\"rssi_dbm\":%d,\"battery_pct\":%ld,\"battery_mv\":%d,\"utc\":\"%s\",\"checks\":{",
+      "\"fifo_overflow\":%s,\"rssi_dbm\":%d,\"battery_pct\":%ld,\"battery_mv\":%d,\"psram_bytes\":%lu,"
+      "\"utc\":\"%s\",\"checks\":{",
       HS_SELFTEST_VERSION, HS_DEVICE_ID, (unsigned)g_imuAddr, g_measuredOdrHz, g_gravityG,
       g_fifoOverflowSeen ? "true" : "false", g_rssi, (long)M5.Power.getBatteryLevel(),
-      (int)M5.Power.getBatteryVoltage(), timeIsSet() ? utc : "");
+      (int)M5.Power.getBatteryVoltage(), (unsigned long)ESP.getPsramSize(), timeIsSet() ? utc : "");
   for (int i = 0; i < P_SUMMARY; ++i) {
     add("%s\"%s\":{\"v\":\"%s\",\"d\":\"%s\"}", i ? "," : "", g_results[i].key, verdictText(g_results[i].verdict),
         g_results[i].detail);
@@ -753,7 +754,9 @@ static void checkBattery() {
   } else {
     line(1, TFT_LIGHTGREY, "no endurance run recorded yet");
   }
-  line(2, TFT_WHITE, "Hold KEY2 1 s: endurance run");
+  const unsigned long psram = (unsigned long)ESP.getPsramSize();
+  line(2, psram > 0 ? TFT_WHITE : TFT_YELLOW, "PSRAM %lu MB%s", psram >> 20, psram > 0 ? "" : " (raw capture off)");
+  line(3, TFT_WHITE, "Hold KEY2 1 s: endurance run");
   drawFooter("KEY1 next");
   for (;;) {
     M5.update();
@@ -767,8 +770,8 @@ static void checkBattery() {
   }
   Verdict v = (pct >= 0 && mv > 0) ? Verdict::Pass : Verdict::Warn;
   if (lastPct >= 0 && lastMin < HS_ENDURANCE_MIN_MINUTES) v = Verdict::Warn;
-  setResult(P_BATTERY, v, "pct=%ld mv=%d last_run_min=%lu last_run_end_pct=%d", pct, mv, (unsigned long)lastMin,
-            lastPct);
+  setResult(P_BATTERY, v, "pct=%ld mv=%d psram_mb=%lu last_run_min=%lu last_run_end_pct=%d", pct, mv, psram >> 20,
+            (unsigned long)lastMin, lastPct);
 }
 
 // ---------------------------------------------------------------------------
