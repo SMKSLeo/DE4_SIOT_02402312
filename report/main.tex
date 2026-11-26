@@ -1,0 +1,304 @@
+% !TEX program = xelatex
+% =====================================================================
+% DESE71003 Sensing and Internet of Things -- Coursework report
+% HonestSignal -- Ziheng (Leo) Liu
+%
+% Build: Overleaf -> Menu -> Compiler: XeLaTeX (the cover uses Imperial fonts).
+% Brief (v1.2): cover + at most 6 pages of body text, font >= 10 pt; references
+% and appendices do not count. Red TODOs mark the outline still to be written.
+% "% ~x page" after each section is the planned length (about 6 pages in total).
+% Fonts/ and Images/ (Imperial fonts and logo) are licensed for university
+% business only and are not in the repository; add them locally to build.
+% =====================================================================
+\documentclass[conference,a4paper]{IEEEtran}
+\IEEEoverridecommandlockouts
+
+% ---------- maths and fonts ----------
+\usepackage{amsmath,amssymb}
+\usepackage{mathptmx}              % Times-style maths
+\usepackage[no-math]{fontspec}
+\setmainfont{TeX Gyre Termes}      % Times clone: standard IEEE body text
+
+% Imperial Sans Text (cover only)
+\defaultfontfeatures{Ligatures=TeX}
+\newfontfamily\imperialsans{ImperialSansText}[
+  Path=Fonts/, Extension=.ttf,
+  UprightFont=*-Regular, BoldFont=*-Bold]
+\newfontface\imperialmedium{ImperialSansText-Medium}[Path=Fonts/, Extension=.ttf]
+\newfontface\imperialbold{ImperialSansText-Bold}[Path=Fonts/, Extension=.ttf]
+\newfontface\imperiallight{ImperialSansText-Light}[Path=Fonts/, Extension=.ttf]
+\newfontface\imperialcaps{ImperialSansText-Medium}[Path=Fonts/, Extension=.ttf,
+  LetterSpace=8]
+
+% ---------- packages ----------
+\usepackage{cite}
+\usepackage{graphicx}
+\graphicspath{{Images/}{figures/}}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{url}
+\usepackage{qrcode}
+
+% Imperial brand colours (as defined in the official Imperial templates)
+\definecolor{ICLBlue}{RGB}{0,0,205}
+\definecolor{ICLDarkBlue}{RGB}{0,0,128}
+\definecolor{ICLLightGrey}{RGB}{245,245,245}
+\definecolor{ICLMidGrey}{RGB}{110,110,120}
+
+% =====================================================================
+% Project details: edit here only
+% =====================================================================
+\newcommand{\reportTitle}{HonestSignal}
+\newcommand{\reportSubtitle}{Separating Real Change from Noise in\\Single-Athlete Readiness Monitoring}
+\newcommand{\reportSubtitleInline}{Separating Real Change from Noise in Single-Athlete Readiness Monitoring}
+\newcommand{\authorName}{Ziheng (Leo) Liu}
+\newcommand{\authorCID}{02402312}
+\newcommand{\authorEmail}{ll2123@ic.ac.uk}
+\newcommand{\programme}{MEng Design Engineering, Year 4}
+\newcommand{\submitDate}{10 December 2026}
+% Code: tag before submitting (git tag v1.0-submission && git push --tags);
+% the QR code points to that tag, so markers see the code as at the deadline.
+\newcommand{\repoURL}{https://github.com/SMKSLeo/DE4_SIoT_02402312}
+\newcommand{\repoShort}{github.com/SMKSLeo/DE4\_SIoT\_02402312}
+\newcommand{\repoTag}{v1.0-submission}
+% Video: YouTube, unlisted, at most 5 minutes.
+\newcommand{\videoURL}{https://youtu.be/TODO}
+\newcommand{\videoShort}{youtu.be/TODO}
+
+\usepackage[colorlinks=true,linkcolor=ICLDarkBlue,citecolor=ICLDarkBlue,
+  urlcolor=ICLBlue,pdfauthor={Ziheng (Leo) Liu},
+  pdftitle={HonestSignal: Separating Real Change from Noise in Single-Athlete Readiness Monitoring},
+  pdfsubject={DESE71003 Sensing and Internet of Things coursework}]{hyperref}
+
+% ---------- outline helper (delete when the report is finished) ----------
+\newcommand{\todo}[1]{\textcolor{red}{[TODO: #1]}}
+
+% ---------- IEEE title block ----------
+\title{\reportTitle: \reportSubtitleInline}
+\author{\IEEEauthorblockN{\authorName}
+\IEEEauthorblockA{Dyson School of Design Engineering, Imperial College London, UK\\
+\authorEmail}}
+
+% =====================================================================
+\begin{document}
+
+% =====================================================================
+% COVER PAGE (final)
+% =====================================================================
+\onecolumn
+\pagenumbering{Alph}
+\thispagestyle{empty}
+\begingroup
+\setlength{\parindent}{0pt}
+\raggedright
+\noindent
+\begin{minipage}[b]{0.5\textwidth}
+  \includegraphics[width=5.4cm]{ICL_Logo_Blue_RGB.pdf}
+\end{minipage}%
+\begin{minipage}[b]{0.5\textwidth}
+  \raggedleft\imperialmedium\small\color{ICLDarkBlue}%
+  Dyson School of Design Engineering\\
+
+\end{minipage}
+
+\vspace{0.5cm}
+{\color{ICLBlue}\rule{\textwidth}{0.6pt}}
+
+\vspace{3.0cm}
+{\imperialcaps\small\color{ICLBlue}DESE71003\enspace\textbullet\enspace SENSING AND INTERNET OF THINGS}\\[6pt]
+{\imperiallight\large\color{ICLDarkBlue}Coursework Report\enspace\textbar\enspace 2026--27}
+
+\vspace{1.4cm}
+{\imperialbold\fontsize{46}{50}\selectfont\color{ICLDarkBlue}\reportTitle}\\[12pt]
+{\imperiallight\fontsize{20}{26}\selectfont\color{ICLDarkBlue}\reportSubtitle}
+
+\vspace{0.7cm}
+{\color{ICLBlue}\rule{3.2cm}{3pt}}
+
+\vspace{1.1cm}
+{\imperialsans\small
+\renewcommand{\arraystretch}{1.45}%
+\begin{tabular}{@{}>{\imperialmedium\color{ICLMidGrey}}l@{\hspace{1.6cm}}l@{}}
+Author     & \authorName \\
+CID        & \authorCID \\
+Programme  & \programme \\
+Email      & \authorEmail \\
+Submitted  & \submitDate \\
+\end{tabular}}
+
+\vfill
+% ---- code & video panel: clickable links + QR codes ----
+\noindent\colorbox{ICLLightGrey}{%
+\begin{minipage}{\dimexpr\textwidth-2\fboxsep}
+\vspace{10pt}
+\begin{minipage}[t]{0.5\textwidth}
+  \hspace{10pt}%
+  \begin{minipage}[t]{2.5cm}\vspace{0pt}
+    \href{\repoURL/tree/\repoTag}{\qrcode[nolink,height=2.4cm]{\repoURL/tree/\repoTag}}
+  \end{minipage}\hspace{10pt}%
+  \begin{minipage}[t]{\dimexpr\linewidth-2.5cm-30pt}\vspace{0pt}
+    {\imperialcaps\scriptsize\color{ICLBlue}CODE \& DATA}\\[4pt]
+    {\imperialsans\small\href{\repoURL/tree/\repoTag}{\repoShort}}
+  \end{minipage}
+\end{minipage}%
+\begin{minipage}[t]{0.5\textwidth}
+  \begin{minipage}[t]{2.5cm}\vspace{0pt}
+    \href{\videoURL}{\qrcode[nolink,height=2.4cm]{\videoURL}}
+  \end{minipage}\hspace{10pt}%
+  \begin{minipage}[t]{\dimexpr\linewidth-2.5cm-20pt}\vspace{0pt}
+    {\imperialcaps\scriptsize\color{ICLBlue}VIDEO DEMONSTRATION}\\[4pt]
+    {\imperialsans\small\href{\videoURL}{\videoShort}}
+  \end{minipage}
+\end{minipage}
+\vspace{10pt}
+\end{minipage}}
+
+\endgroup
+\clearpage
+
+% =====================================================================
+% MAIN TEXT (IEEE outline, max 6 pages)
+% =====================================================================
+\twocolumn
+\pagenumbering{arabic}
+\maketitle
+
+\begin{abstract}
+\todo{$\approx$150 words: problem, system, method, 2--3 key results, implication for coaches.}
+\end{abstract}
+
+\begin{IEEEkeywords}
+Internet of Things, athlete monitoring, data fusion, countermovement jump,
+typical error, Granger causality
+\end{IEEEkeywords}
+
+% ---------------------------------------------------------------------
+\section{Introduction}  % ~0.6 page
+\subsection{Motivation}
+\todo{The coach's daily call (progress / maintain / adjust / deload) and why single readings mislead.}
+
+\subsection{Related Work}
+\todo{Self-report \cite{saw2016}; CMJ \cite{claudino2017,gathercole2015};
+My Jump validity \cite{balsalobre2015}; sRPE \cite{foster2001}; existing products.}
+
+\subsection{Research Gap}
+\todo{What no existing system does.}
+
+\subsection{Research Questions and Contributions}
+\begin{itemize}
+\item \textbf{RQ1}: How much of the day-to-day CMJ variation exceeds measurement noise?
+\item \textbf{RQ2}: Which of load, state and CMJ moves first, and with what lag?
+\item \textbf{RQ3}: Does the coach's rule flag real CMJ declines earlier than simple baselines?
+\end{itemize}
+\todo{Contributions; starting point.}
+
+% ---------------------------------------------------------------------
+\section{Requirements and System Design}  % ~0.9 page
+\subsection{Users and Scenario}
+\todo{Athlete and coach; the daily loop.}
+
+\subsection{Requirements}
+\todo{Table: R1--R8 with measurable targets.}
+
+\subsection{System Architecture}
+\todo{Fig.: layered architecture.}
+
+\subsection{Data Sources}
+\todo{Table: sources, type, rate, path.}
+
+\subsection{Starting Point and New Work}
+\todo{Table: existing vs new in this module.}
+
+% ---------------------------------------------------------------------
+\section{Sensing Pipeline}  % ~0.9 page
+\subsection{Acquisition and Sampling Rate}
+\todo{Rate justification for each source.}
+
+\subsection{Physical Sensing Node}
+\todo{Hardware or phone path; agreement with My Jump \cite{blandaltman1986}.}
+
+\subsection{Communication and Protocols}
+\todo{BLE, MQTT/TLS, HTTPS; measured loss and latency.}
+
+\subsection{Storage and API}
+\todo{Schema and endpoints.}
+
+\subsection{Data Quality}
+\todo{Fig.: three-layer overview; completeness, missing data.}
+
+% ---------------------------------------------------------------------
+\section{Analysis and Fusion}  % ~1.5 pages
+\subsection{Pre-processing and Alignment}
+\todo{Multi-rate alignment; personal baselines.}
+
+\subsection{Measurement Error (RQ1)}
+\todo{TE, CV, SWC \cite{hopkins2000}.}
+
+\subsection{Temporal Structure}
+\todo{Stationarity, autocorrelation.}
+
+\subsection{Lagged Relationships (RQ2)}
+\todo{Cross-correlation; Granger in both directions \cite{granger1969}.}
+
+\subsection{Formalising the Coach Rule (RQ3)}
+\todo{Rule definition vs baselines; lead time, hits, false alarms.}
+
+% ---------------------------------------------------------------------
+\section{Application and Actuation}  % ~0.5 page
+\subsection{Coach Dashboard}
+\todo{Fig.: dashboard.}
+
+\subsection{Alert Logic}
+\todo{When an alert fires.}
+
+\subsection{User Feedback and Iteration}
+\todo{Coach session; SUS.}
+
+% ---------------------------------------------------------------------
+\section{Evaluation}  % ~0.7 page
+\subsection{System Performance and Scalability}
+\todo{Table: latency, loss, uptime, battery, cost, scale.}
+
+\subsection{Security and Privacy}
+\todo{Table: threats and mitigations \cite{ico_special,ncsc_principles}.}
+
+\subsection{Requirement Verification}
+\todo{Table: R1--R8 met or not.}
+
+% ---------------------------------------------------------------------
+\section{Discussion and Conclusion}  % ~0.7 page
+\subsection{Position within the IoT Landscape}
+\todo{}
+
+\subsection{Planning and Delivery}
+\todo{Plan vs actual.}
+
+\subsection{Limitations and Future Work}
+\todo{}
+
+\subsection{Personal Reflection}
+\todo{}
+
+\subsection{Conclusion}
+\todo{Answer RQ1--RQ3.}
+
+% ---------------------------------------------------------------------
+\section*{AI Usage Declaration}
+\todo{Tools used and for what.}
+
+\bibliographystyle{IEEEtran}
+\bibliography{references}
+
+% =====================================================================
+\appendices
+\section{Project Plan}
+\todo{Gantt, plan vs actual.}
+
+\section{Learning Outcomes Mapping}
+\todo{}
+
+\section{Additional Figures}
+\todo{}
+
+\end{document}

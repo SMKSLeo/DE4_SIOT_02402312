@@ -1,0 +1,10 @@
+line-length = 110
+target-version = "py310"
+
+[lint]
+select = ["E", "F", "W", "I", "B", "UP", "NPY"]
+
+[lint.per-file-ignores]
+# Scripts and the dashboard put analysis/ on sys.path before importing it.
+"tools/*.py" = ["E402", "I001"]
+"dashboard/**/*.py" = ["E402", "I001"]

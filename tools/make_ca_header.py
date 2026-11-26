@@ -14,6 +14,7 @@ The certificates are read from the Debian/Ubuntu Mozilla store
 (/usr/share/ca-certificates/mozilla). Each certificate's SHA-256 fingerprint
 is written into the header so it can be checked by hand.
 """
+
 from __future__ import annotations
 
 import argparse

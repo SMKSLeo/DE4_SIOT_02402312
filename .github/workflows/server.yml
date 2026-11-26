@@ -1,0 +1,50 @@
+name: server
+
+on:
+  push:
+    paths: ["server/**", ".github/workflows/server.yml"]
+  pull_request:
+    paths: ["server/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  functions:
+    name: Edge Functions (Deno)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Type-check
+        working-directory: server/supabase/functions
+        run: deno check device-ingest/index.ts device-raw/index.ts whoop-webhook/index.ts whoop-oauth/index.ts
+      - name: Unit tests
+        working-directory: server/supabase/functions
+        run: deno test _shared/
+
+  migrations:
+    name: migrations + smoke test (PostgreSQL 16)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      PGHOST: localhost
+      PGUSER: postgres
+      PGPASSWORD: postgres
+    steps:
+      - uses: actions/checkout@v5
+      - name: Apply stubs, migrations and smoke test
+        run: |
+          psql -v ON_ERROR_STOP=1 -f server/supabase/tests/supabase_stubs.sql
+          for f in server/supabase/migrations/*.sql; do psql -v ON_ERROR_STOP=1 -f "$f"; done
+          psql -v ON_ERROR_STOP=1 -f server/supabase/tests/smoke.sql

@@ -1,0 +1,33 @@
+name: analysis
+
+on:
+  push:
+    paths: ["analysis/**", "dashboard/**", "firmware/node/src/hs_core/**", "firmware/test/**", ".github/workflows/analysis.yml"]
+  pull_request:
+    paths: ["analysis/**", "dashboard/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Install
+        run: pip install -e "analysis[dev]" streamlit altair
+      - name: Lint
+        run: ruff check analysis dashboard tools
+      - name: Build the C++ detector for the cross-check
+        run: make -C firmware/test tools
+      - name: Tests (including C++ vs Python detector cross-check)
+        run: pytest analysis/tests -v
+      - name: Dashboard imports and renders headless
+        run: |
+          timeout 25 streamlit run dashboard/app.py --server.headless true --server.port 8599 &
+          sleep 15
+          curl -sf http://localhost:8599/_stcore/health

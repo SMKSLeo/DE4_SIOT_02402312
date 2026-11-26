@@ -1,0 +1,2 @@
+# Force XeLaTeX (Imperial Sans fonts need it). Overleaf and local latexmk both read this.
+$pdf_mode = 5;

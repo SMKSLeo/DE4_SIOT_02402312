@@ -1,0 +1,82 @@
+# Measurement protocol
+
+The same procedure every time: a measurement is only comparable with the athlete's
+history if the context is the same. Times are London local time.
+
+## 1. Day-one self-test (new or re-flashed node)
+
+Flash `firmware/selftest` and run its eight checks (`firmware/README.md`). Pass
+criteria: BMI270 read-back exact; gravity 1.00 ± 0.05 g; all six faces ±1 g; sample
+rate 8,000 ± 1 % frames in 10 s with no FIFO overflow; no clipping when shaken;
+hotspot and NTP; HTTPS upload; endurance ≥ 30 min. Keep the summary photo and the
+`HS_SELFTEST_JSON` line.
+
+## 2. Wearing and calibration
+
+| Item | Rule |
+| --- | --- |
+| Position | Over the sacrum, between the dimples of the lower back, at the lower edge of the waistband (close to the centre of mass; Rantalainen et al. 2020 used a waist IMU) |
+| Orientation | Screen facing out, USB port down, every time |
+| Fixing | Hook-and-loop pad on the outside of an elastic belt, tight enough not to slide when jumping. A node loose in a pocket adds false peaks. |
+| Marking | Mark the belt hole and the pad position; use the same each time |
+| Calibration | 3 s still after KEY1 (automatic). The session stores the gravity vector in sensor axes, so a change in how the node was worn shows up in the data. |
+
+## 3. Test session (CMJ, before training)
+
+About 15 minutes on top of the warm-up, in the gym, before the session. If tests are
+also done before basketball, keep location, warm-up and time of day fixed for that
+context and record the context; contexts are analysed separately.
+
+Before leaving
+1. Charge the node. Free space on the phone.
+2. iPhone: Settings → Camera → Record Slo-mo → 1080p at 240 fps.
+
+At the gym
+
+3. Personal hotspot on, with *Maximise Compatibility* (2.4 GHz). Do not use gym Wi-Fi
+   that needs a web login.
+4. PZP RAMP warm-up.
+5. Belt and node on (section 2).
+6. Tripod: lens at foot height, same distance and angle each time; tape marks for feet
+   and tripod; whole body in frame; good light.
+7. Start the video first, then press KEY1, so the beep and the flash are on the video.
+8. Stand still for 3 s.
+9. Six CMJ (2 × 3), hands on hips (or as the PZP protocol says; the point is the same
+   every time). Stand still about 2 s before each jump and after landing: the detector
+   uses that stillness as its baseline. Rest between sets as the protocol says.
+10. Glance at the screen after each jump. A "?" means a quality check failed: add one
+    jump at the end. KEY2 voids the last jump (for example after a stumble).
+11. KEY1 to end the set; wait for "uploaded" or "queued", then stop the video.
+12. After training, fill the training log (sRPE, minutes, intent, contacts).
+
+At home, the same day
+
+13. In My Jump Lab, label the six jumps: take-off = first frame with both feet off the
+    ground; landing = first frame with a foot touching. Also note the frame where the
+    countermovement starts (for time to take-off).
+14. Export the CSV and upload it. The original video stays on the phone and is never
+    uploaded anywhere public.
+
+## 4. Daily check-in (morning)
+
+Paste the usual message into the check-in form, or use the form directly. Resting
+heart rate: lying down, 5 minutes after waking, the lowest value (PZP), or WHOOP's
+overnight value — the source is recorded because the two differ.
+
+## 5. How much data
+
+| Phase | Sessions | Each | Video |
+| --- | --- | --- | --- |
+| Validation (by 2026-11-30) | at least 2 on different days, ideally 3 | 6 jumps | every jump, node and video on the same jump |
+| Monitoring (2026-12-01 to 12-05) | each test day | 6 jumps | as many as possible; at least every other session, to check for drift |
+
+Target by 2026-12-05: 6–8 sessions (36–48 jumps), minimum 4.
+
+## 6. Go / no-go for the node (2026-11-30)
+
+- the node detects at least 5 of 6 jumps automatically, and
+- the SD of node-minus-video height differences is at most 2 cm
+  (`hs-validate pairs.csv`, see [validation.md](validation.md)).
+
+The mean difference (bias) is a calibration constant, not a failure. If the node
+fails, the project continues with video CMJ plus the context layer.

@@ -1,0 +1,30 @@
+name: daily
+
+# WHOOP reconciliation and Supabase keep-alive, 09:30 London time.
+# Disabled until the repository variable DAILY_JOB_ENABLED is set to "true"
+# and the secrets below exist (Settings -> Secrets and variables -> Actions).
+on:
+  schedule:
+    - cron: "30 9 * * *"   # UTC; 09:30 GMT in winter
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  run:
+    if: vars.DAILY_JOB_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - run: pip install -e analysis
+      - name: Reconcile WHOOP and keep the project awake
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          WHOOP_CLIENT_ID: ${{ secrets.WHOOP_CLIENT_ID }}
+          WHOOP_CLIENT_SECRET: ${{ secrets.WHOOP_CLIENT_SECRET }}
+        run: python tools/daily_job.py
