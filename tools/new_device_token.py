@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Create a device token for a node.
 
 Prints the token (copy it into firmware/*/secrets.h as HS_DEVICE_TOKEN) and the

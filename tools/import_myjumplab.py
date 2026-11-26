@@ -1,119 +1,77 @@
-#!/usr/bin/env python3
-"""Import a My Jump Lab CSV export as historical CMJ sessions.
+"""Clean and import My Jump Lab history as CMJ sessions (source: video).
 
-Jumps on the same local date form one session. Name and team columns are
-dropped (pseudonymisation); heights and flight times are kept. By default the
-result is written to data/private/ (git-ignored); --push uploads to Supabase.
+Input is either the app's raw CSV export or a cleaned file made by this tool
+(honestsignal.myjumplab). A raw export is cleaned first: local times are read
+in Europe/London unless a date falls in an --away period, every jump is
+checked, and the cleaned file is written to data/private/ (git-ignored).
+--push then uploads it; re-imports overwrite (stable session ids).
 
-    python tools/import_myjumplab.py export.csv --athlete A01 [--push]
+    python tools/import_myjumplab.py export.csv --athlete A01 \\
+        --away 2026-08-29..2026-09-23=Asia/Shanghai \\
+        --away-assumed 2026-09-24..2026-09-27=Asia/Shanghai
+    python tools/import_myjumplab.py data/private/myjumplab_clean.csv --athlete A01 --push
+
+Jumps marked include=0 (suspected frame-labelling errors) are uploaded with
+the "voided" flag (512), so they stay in the database but out of every mean.
 """
 
 import argparse
-import csv
 import sys
-import uuid
-from collections import defaultdict
-from datetime import datetime
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO / "analysis"))
 
-# Header names in the Chinese and English exports, mapped to fields.
-COLUMNS = {
-    "date": ("日期", "Date"),
-    "height_cm": ("跳跃高度(cm)", "Jump height (cm)", "Height (cm)"),
-    "flight_ms": ("腾空时间(ms)", "Flight time (ms)"),
-    "ttt_ms": ("Time to takeoff (ms)",),
-    "rsi_mod": ("RSI mod (m/s)",),
-    "jump_type": ("跳跃类型", "Jump type"),
-}
-NAMESPACE = uuid.UUID("6f1c8f2e-4d39-4f8e-9a77-1d2b8f0c5a10")  # stable session ids across re-imports
+from honestsignal import myjumplab as mjl  # noqa: E402
+
+VOIDED = 1 << 9
 
 
-def number(text: str):
-    text = text.strip().replace(",", "")
-    return None if text in ("", "---") else float(text)
-
-
-def read(path: Path) -> list[dict]:
-    with path.open(encoding="utf-8-sig") as fh:
-        rows = list(csv.reader(fh, delimiter=";"))
-    header = [h.strip() for h in rows[0]]
-    index = {}
-    for field, names in COLUMNS.items():
-        for name in names:
-            if name in header:
-                index[field] = header.index(name)
-                break
-    if "date" not in index or "height_cm" not in index or "flight_ms" not in index:
-        raise SystemExit(f"unrecognised header: {header}")
-    out = []
-    for row in rows[1:]:
-        if not row or not row[0].strip():
-            continue
-        if "jump_type" in index and row[index["jump_type"]].strip().upper() != "CMJ":
-            continue
-        day, clock = (x.strip() for x in row[index["date"]].split(","))
-        ts = datetime.strptime(f"{day} {clock}", "%d.%m.%Y %H:%M")
-        out.append(
-            {
-                "ts_local": ts,
-                "height_cm": number(row[index["height_cm"]]),
-                "flight_ms": number(row[index["flight_ms"]]),
-                "ttt_ms": number(row[index["ttt_ms"]]) if "ttt_ms" in index else None,
-                "rsi_mod": number(row[index["rsi_mod"]]) if "rsi_mod" in index else None,
-            }
-        )
-    return out
-
-
-def main() -> int:
-    ap = argparse.ArgumentParser()
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("csv", type=Path)
     ap.add_argument("--athlete", required=True)
+    ap.add_argument("--away", action="append", default=[], help="START..END=Zone, place confirmed")
+    ap.add_argument("--away-assumed", action="append", default=[], help="START..END=Zone, place assumed")
+    ap.add_argument("--out", type=Path, default=REPO / "data" / "private" / "myjumplab_clean.csv")
     ap.add_argument("--push", action="store_true")
-    args = ap.parse_args()
-    jumps = read(args.csv)
-    sessions = defaultdict(list)
-    for j in jumps:
-        sessions[j["ts_local"].date()].append(j)
-    out_dir = REPO / "data" / "private"
-    out_dir.mkdir(parents=True, exist_ok=True)
-    flat = out_dir / "myjumplab_jumps.csv"
-    with flat.open("w", newline="") as fh:
-        w = csv.writer(fh)
-        w.writerow(["session", "date", "time", "idx", "height_cm", "flight_ms"])
-        for day, js in sorted(sessions.items()):
-            for k, j in enumerate(sorted(js, key=lambda x: x["ts_local"]), start=1):
-                w.writerow(
-                    [
-                        day.isoformat(),
-                        day.isoformat(),
-                        j["ts_local"].strftime("%H:%M"),
-                        k,
-                        j["height_cm"],
-                        j["flight_ms"],
-                    ]
-                )
-    print(f"{len(jumps)} jumps in {len(sessions)} sessions -> {flat.relative_to(REPO)}")
+    args = ap.parse_args(argv)
+
+    if mjl.is_clean_file(args.csv):
+        rows = mjl.read_clean(args.csv)
+        print(f"read cleaned file {args.csv}")
+    else:
+        periods = [mjl.Period.parse(p) for p in args.away]
+        periods += [mjl.Period.parse(p, basis="assumed") for p in args.away_assumed]
+        rows = mjl.clean(mjl.parse_export(args.csv), args.athlete, periods)
+        mjl.write_clean(rows, args.out)
+        rows = mjl.read_clean(args.out)
+        print(f"cleaned -> {args.out}")
+    s = mjl.summary(rows)
+    print(
+        f"{s['jumps']} jumps in {s['sessions']} sessions, {s['first']} to {s['last']}; "
+        f"{s['flagged']} flagged, {s['excluded']} excluded from means"
+    )
+    for r in rows:
+        if r["flags"]:
+            print(f"  {r['ts_local']} {r['height_cm']} cm: {r['flags']} ({r['note']})")
     if not args.push:
         return 0
 
     from honestsignal.store import SupabaseRest
-    from honestsignal.timeutil import london_to_utc
 
     db = SupabaseRest.from_env()
     if db is None:
-        raise SystemExit("set SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY (or SUPABASE_SECRET_KEY)")
+        raise SystemExit("set SUPABASE_URL and SUPABASE_SECRET_KEY (or SUPABASE_SERVICE_ROLE_KEY)")
     athlete = db.select("athletes", {"select": "id", "code": f"eq.{args.athlete}"})
     if athlete.empty:
         raise SystemExit(f"unknown athlete {args.athlete}")
     athlete_id = athlete["id"].iloc[0]
-    for day, js in sorted(sessions.items()):
-        js = sorted(js, key=lambda x: x["ts_local"])
-        sid = str(uuid.uuid5(NAMESPACE, f"{args.athlete}:{day.isoformat()}"))
-        first = js[0]["ts_local"]
+    by_session: dict[str, list[dict]] = {}
+    for r in rows:
+        by_session.setdefault(r["session_id"], []).append(r)
+    for sid, js in by_session.items():
+        js.sort(key=lambda r: r["idx"])
         db.insert(
             "cmj_sessions",
             {
@@ -121,9 +79,8 @@ def main() -> int:
                 "athlete_id": athlete_id,
                 "source": "myjumplab_import",
                 "time_source": "manual",
-                # The export holds London wall-clock time; store UTC (BST is UTC+1).
-                "started_at": london_to_utc(first).isoformat(),
-                "context": "My Jump Lab history",
+                "started_at": js[0]["ts_utc"],
+                "context": f"My Jump Lab history ({js[0]['tz']}, {js[0]['tz_basis']})",
             },
             upsert_on="id",
         )
@@ -133,17 +90,18 @@ def main() -> int:
                 {
                     "session_id": sid,
                     "source": "video",
-                    "idx": k,
-                    "height_cm": j["height_cm"],
-                    "flight_ms": j["flight_ms"],
-                    "ttt_ms": j["ttt_ms"],
-                    "rsi_mod": j["rsi_mod"],
+                    "idx": r["idx"],
+                    "height_cm": r["height_cm"],
+                    "flight_ms": r["flight_ms"],
+                    "ttt_ms": r["ttt_ms"],
+                    "rsi_mod": r["rsi_mod"],
+                    "flags": 0 if r["include"] else VOIDED,
                 }
-                for k, j in enumerate(js, start=1)
+                for r in js
             ],
             upsert_on="session_id,source,idx",
         )
-    print(f"pushed {len(sessions)} sessions")
+    print(f"pushed {len(by_session)} sessions")
     return 0
 
 

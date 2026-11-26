@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Generate firmware/*/ca_certs.h from the Mozilla root store.
 
 The node verifies the server certificate when it uploads over HTTPS. Instead
