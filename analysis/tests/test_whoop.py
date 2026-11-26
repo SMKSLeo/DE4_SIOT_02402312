@@ -1,5 +1,11 @@
+import datetime as dt
 import json
+import re
+from urllib.parse import parse_qs, urlparse
 
+import pandas as pd
+import pytest
+from honestsignal import whoop
 from honestsignal.whoop import daily_metrics, expected_signature, verify_signature
 
 SECRET = "test-secret"
@@ -63,3 +69,123 @@ def test_daily_metrics_attributes_to_wake_day():
     assert row["recovery_pct"] == 71 and row["rhr_bpm"] == 48
     assert row["sleep_h"] == 7.0 and row["strain"] == 12.4
     assert "2026-11-25" not in set(df["day"])
+
+
+# --- OAuth state and serialised token refresh -------------------------------
+
+T0 = dt.datetime(2026, 11, 27, 9, 30, tzinfo=dt.timezone.utc)
+
+
+def test_state_is_eight_alphanumerics_and_random():
+    states = {whoop.new_state() for _ in range(200)}
+    assert all(re.fullmatch(r"[A-Za-z0-9]{8}", s) for s in states)
+    assert len(states) == 200
+
+
+def test_authorize_url_carries_state_scopes_and_redirect():
+    url = whoop.authorize_url("cid", "https://x.supabase.co/functions/v1/whoop-oauth", "Ab3dE5gH")
+    q = parse_qs(urlparse(url).query)
+    assert q["state"] == ["Ab3dE5gH"]
+    assert q["redirect_uri"] == ["https://x.supabase.co/functions/v1/whoop-oauth"]
+    assert "offline" in q["scope"][0].split() and "read:body_measurement" not in q["scope"][0]
+
+
+class FakeDb:
+    """whoop_tokens + claim_whoop_refresh in memory, with WHOOP's token rotation."""
+
+    def __init__(self, expires_in: dt.timedelta):
+        self.clock = T0
+        self.row = {
+            "athlete_id": "a1",
+            "whoop_user_id": 42,
+            "access_token": "access-0",
+            "refresh_token": "refresh-0",
+            "expires_at": (T0 + expires_in).isoformat(),
+            "refresh_lock_until": None,
+        }
+        self.locked_until = None
+        self.log: list[str] = []
+
+    def select(self, table, params):
+        return pd.DataFrame([dict(self.row)])
+
+    def update(self, table, filters, fields):
+        self.row.update(fields)
+        if "refresh_lock_until" in fields and fields["refresh_lock_until"] is None:
+            self.locked_until = None
+        return [self.row]
+
+    def rpc(self, fn, args):
+        assert fn == "claim_whoop_refresh"
+        if self.locked_until and self.locked_until > self.clock:
+            return False
+        self.locked_until = self.clock + dt.timedelta(seconds=args["p_lease_s"])
+        self.log.append("claim")
+        return True
+
+    def refresh(self, rt):
+        if rt != self.row["refresh_token"]:
+            raise RuntimeError("invalid_grant: refresh token already rotated")
+        gen = int(rt.split("-")[1]) + 1
+        self.log.append(f"refresh {rt}")
+        return {"access_token": f"access-{gen}", "refresh_token": f"refresh-{gen}", "expires_in": 3600}
+
+    def refreshed_elsewhere(self):
+        self.row.update(
+            access_token="access-1",
+            refresh_token="refresh-1",
+            expires_at=(self.clock + dt.timedelta(hours=1)).isoformat(),
+        )
+        self.locked_until = None
+
+
+def run(db: FakeDb, row: dict, sleep=None):
+    def tick(s):
+        db.clock += dt.timedelta(seconds=s)
+        if sleep:
+            sleep()
+
+    return whoop.ensure_fresh(db, row, db.refresh, sleep=tick, now=lambda: db.clock)
+
+
+def test_fresh_token_is_not_refreshed():
+    db = FakeDb(dt.timedelta(hours=1))
+    assert run(db, dict(db.row))["access_token"] == "access-0"
+    assert db.log == []
+
+
+def test_expiring_token_refreshed_once_and_rotation_saved():
+    db = FakeDb(dt.timedelta(minutes=1))
+    out = run(db, dict(db.row))
+    assert out["access_token"] == "access-1"
+    assert db.row["refresh_token"] == "refresh-1" and db.locked_until is None
+    assert db.log == ["claim", "refresh refresh-0"]
+
+
+def test_loser_of_the_lease_waits_and_does_not_refresh():
+    db = FakeDb(dt.timedelta(minutes=1))
+    stale = dict(db.row)
+    db.locked_until = db.clock + dt.timedelta(seconds=30)  # the webhook is refreshing
+    out = run(db, stale, sleep=db.refreshed_elsewhere)
+    assert out["access_token"] == "access-1"
+    assert not any(entry.startswith("refresh") for entry in db.log)
+
+
+def test_claim_after_someone_else_refreshed_does_not_refresh_again():
+    db = FakeDb(dt.timedelta(minutes=1))
+    stale = dict(db.row)
+    db.refreshed_elsewhere()
+    assert run(db, stale)["access_token"] == "access-1"
+    assert db.log == ["claim"] and db.locked_until is None
+
+
+def test_failed_refresh_releases_the_lease():
+    db = FakeDb(dt.timedelta(minutes=1))
+
+    def boom(rt):
+        raise RuntimeError("500")
+
+    db.refresh = boom
+    with pytest.raises(RuntimeError):
+        run(db, dict(db.row))
+    assert db.locked_until is None

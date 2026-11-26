@@ -6,7 +6,7 @@ schemas = ["public"]
 max_rows = 1000
 
 # Device and webhook endpoints authenticate themselves (device token, WHOOP
-# HMAC signature, signed OAuth state), so the platform JWT check is off for them.
+# HMAC signature, one-time OAuth state), so the platform JWT check is off for them.
 [functions.device-ingest]
 verify_jwt = false
 

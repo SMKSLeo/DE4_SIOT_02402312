@@ -6,12 +6,20 @@
    upserted (idempotent).
 2. Keeps the free Supabase project active (it pauses after a week idle).
 
-Environment: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, WHOOP_CLIENT_ID, WHOOP_CLIENT_SECRET
+Token refreshes go through honestsignal.whoop.ensure_fresh, which takes the
+same refresh lease as the whoop-webhook Edge Function, so the two never
+refresh at once (WHOOP rotates refresh tokens).
+
+Environment: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY (or SUPABASE_SECRET_KEY),
+WHOOP_CLIENT_ID, WHOOP_CLIENT_SECRET
 """
 
 import datetime as dt
+import os
 import sys
 from pathlib import Path
+
+import requests
 
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO / "analysis"))
@@ -28,45 +36,40 @@ KINDS = {
 
 
 def main() -> int:
-    import os
-
     db = SupabaseRest.from_env()
     if db is None:
         print("SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY not set; nothing to do")
         return 0
     tokens = db.select("whoop_tokens", {"select": "*"})
     since = (dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=3)).isoformat()
+
+    def refresh(rt: str) -> dict:
+        return whoop.refresh_token(os.environ["WHOOP_CLIENT_ID"], os.environ["WHOOP_CLIENT_SECRET"], rt)
+
     for _, t in tokens.iterrows():
-        access = t["access_token"]
-        if dt.datetime.fromisoformat(t["expires_at"]) < dt.datetime.now(dt.timezone.utc) + dt.timedelta(
-            minutes=5
-        ):
-            fresh = whoop.refresh_token(
-                os.environ["WHOOP_CLIENT_ID"], os.environ["WHOOP_CLIENT_SECRET"], t["refresh_token"]
-            )
-            access = fresh["access_token"]
-            db.insert(
-                "whoop_tokens",
-                {
-                    "athlete_id": t["athlete_id"],
-                    "whoop_user_id": int(t["whoop_user_id"]),
-                    "access_token": access,
-                    "refresh_token": fresh.get("refresh_token", t["refresh_token"]),
-                    "expires_at": (
-                        dt.datetime.now(dt.timezone.utc) + dt.timedelta(seconds=fresh.get("expires_in", 3600))
-                    ).isoformat(),
-                },
-                upsert_on="athlete_id",
-            )
+        row = t.to_dict()
         for kind, path in KINDS.items():
+            # Re-check before every collection: the webhook may refresh (and so
+            # invalidate our access token) while this job runs. On a 401, re-read
+            # the row once and retry with the token the other caller saved.
+            for attempt in range(2):
+                row = whoop.ensure_fresh(db, row, refresh)
+                try:
+                    records = list(whoop.paginate(path, row["access_token"], start=since))
+                    break
+                except requests.HTTPError as e:
+                    if e.response is None or e.response.status_code != 401 or attempt == 1:
+                        raise
+                    flt = {"select": "*", "athlete_id": f"eq.{row['athlete_id']}"}
+                    row = db.select("whoop_tokens", flt).iloc[0].to_dict()
             rows = []
-            for rec in whoop.paginate(path, access, start=since):
+            for rec in records:
                 wid = rec.get("sleep_id") if kind == "recovery" else rec.get("id")
                 rows.append(
                     {
                         "kind": kind,
                         "whoop_id": str(wid),
-                        "athlete_id": t["athlete_id"],
+                        "athlete_id": row["athlete_id"],
                         "start_at": rec.get("start"),
                         "end_at": rec.get("end"),
                         "score_state": rec.get("score_state"),

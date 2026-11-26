@@ -71,6 +71,7 @@ flowchart LR
 | Edge vs cloud | Height, time to take-off, flags on the node; phases and re-analysis in the cloud | Immediate feedback must not depend on the network; raw windows let the analysis improve without re-flashing. [ADR 0003](decisions/0003-edge-cloud-split.md) |
 | Transport | HTTPS, not MQTT | Uploads are bursty (one set ≈ 200 kB of raw windows, a few times a week), not a continuous stream; a request/response with an explicit acknowledgement fits store-and-forward. [ADR 0001](decisions/0001-https-over-mqtt.md) |
 | Backend | Supabase (Postgres, Storage, Edge Functions, REST) | Relational data with constraints and row-level security, a REST API for publishing, serverless endpoints for devices and webhooks, free tier. [ADR 0004](decisions/0004-supabase-and-streamlit.md) |
+| WHOOP link | Single-use 8-character OAuth state stored server-side; one token refresher at a time | WHOOP requires an 8-character state and rotates refresh tokens on every refresh. [ADR 0005](decisions/0005-whoop-oauth-state-and-token-refresh.md) |
 | Interface | Node screen; phone forms; coach dashboard | Three touchpoints, each where its user already is. |
 
 ## Interfaces
