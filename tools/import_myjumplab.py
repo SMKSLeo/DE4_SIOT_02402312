@@ -101,10 +101,11 @@ def main() -> int:
         return 0
 
     from honestsignal.store import SupabaseRest
+    from honestsignal.timeutil import london_to_utc
 
     db = SupabaseRest.from_env()
     if db is None:
-        raise SystemExit("set SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY")
+        raise SystemExit("set SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY (or SUPABASE_SECRET_KEY)")
     athlete = db.select("athletes", {"select": "id", "code": f"eq.{args.athlete}"})
     if athlete.empty:
         raise SystemExit(f"unknown athlete {args.athlete}")
@@ -120,7 +121,8 @@ def main() -> int:
                 "athlete_id": athlete_id,
                 "source": "myjumplab_import",
                 "time_source": "manual",
-                "started_at": first.strftime("%Y-%m-%dT%H:%M:00"),
+                # The export holds London wall-clock time; store UTC (BST is UTC+1).
+                "started_at": london_to_utc(first).isoformat(),
                 "context": "My Jump Lab history",
             },
             upsert_on="id",

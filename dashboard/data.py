@@ -21,11 +21,11 @@ def _client() -> SupabaseRest | None:
     url = key = None
     try:
         url = st.secrets.get("SUPABASE_URL")
-        key = st.secrets.get("SUPABASE_SERVICE_ROLE_KEY")
+        key = st.secrets.get("SUPABASE_SECRET_KEY") or st.secrets.get("SUPABASE_SERVICE_ROLE_KEY")
     except Exception:  # no secrets.toml
         pass
     url = url or os.environ.get("SUPABASE_URL")
-    key = key or os.environ.get("SUPABASE_SERVICE_ROLE_KEY")
+    key = key or os.environ.get("SUPABASE_SECRET_KEY") or os.environ.get("SUPABASE_SERVICE_ROLE_KEY")
     return SupabaseRest(url.rstrip("/"), key) if url and key else None
 
 
