@@ -1,0 +1,74 @@
+# ---------------------------------------------------------------------------
+# Secrets: never commit. Templates (*.example*) are committed instead.
+# ---------------------------------------------------------------------------
+secrets.h
+.env
+.env.*
+!.env.example
+.streamlit/secrets.toml
+supabase/.temp/
+server/supabase/.temp/
+server/supabase/.branches/
+*.pem
+*.key
+
+# ---------------------------------------------------------------------------
+# Personal and raw data stay out of git (see data/README.md).
+# Only synthetic data under data/sample/ is committed.
+# ---------------------------------------------------------------------------
+data/raw/
+data/private/
+data/exports/
+*.mov
+*.MOV
+*.mp4
+*.MP4
+*.HEIC
+
+# ---------------------------------------------------------------------------
+# Imperial brand assets are licensed for university business only.
+# The report builds locally with them; they are not redistributed here.
+# ---------------------------------------------------------------------------
+report/Fonts/
+report/Images/
+*.ttf
+*.otf
+ICL_Logo*
+
+# LaTeX build output
+report/*.aux
+report/*.bbl
+report/*.blg
+report/*.fdb_latexmk
+report/*.fls
+report/*.log
+report/*.out
+report/*.synctex.gz
+report/*.toc
+report/main.pdf
+
+# ---------------------------------------------------------------------------
+# Build output and tool caches
+# ---------------------------------------------------------------------------
+firmware/**/build/
+firmware/test/bin/
+.pio/
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+node_modules/
+deno.lock
+
+# Editors and OS
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
