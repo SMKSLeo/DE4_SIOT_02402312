@@ -17,8 +17,11 @@ longer than the next-best jump of that session) excluded:
 | MDC, single jump | 4.7 cm | 1.96·√2·TE |
 | MDC, mean of 6 jumps | **1.9 cm** | 1.96·√2·TE/√6 |
 
-Reproduce: `python tools/import_myjumplab.py export.csv --athlete A01`, then
-`honestsignal.reliability.typical_error` (the data stay in `data/private/`, not in git).
+Reproduce: `python tools/import_myjumplab.py export.csv --athlete A01 --away
+2026-08-29..2026-09-23=Asia/Shanghai --away-assumed 2026-09-24..2026-09-27=Asia/Shanghai`
+writes `data/private/myjumplab_clean.csv` (55 jumps, 15 sessions, the 69.82 cm jump flagged
+and excluded); `honestsignal.reliability.typical_error` on the included jumps gives the
+pooled SD above (1.688 cm, 38 df). The data stay in `data/private/`, not in git.
 
 Why the *mean* of six and not the best: the mean is more sensitive to neuromuscular
 fatigue than the peak (Claudino et al. 2017), and it shrinks the error by √6.

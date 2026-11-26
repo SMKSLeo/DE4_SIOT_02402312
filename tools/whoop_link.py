@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Print a one-time WHOOP authorisation link for an athlete.
 
 WHOOP requires a self-generated OAuth state to be exactly eight characters,

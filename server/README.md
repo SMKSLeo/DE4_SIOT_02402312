@@ -38,7 +38,19 @@ supabase/
    cycles, sleep, workout and profile. Then, with `SUPABASE_URL`,
    `SUPABASE_SERVICE_ROLE_KEY` and `WHOOP_CLIENT_ID` set, `python tools/whoop_link.py A01`
    and open the printed link within 10 minutes (it works once).
-8. History: `python tools/import_myjumplab.py export.csv --athlete A01 --push`.
+8. History:
+   - CMJ: `python tools/import_myjumplab.py export.csv --athlete A01` cleans a My Jump Lab
+     export into `data/private/myjumplab_clean.csv` (add `--away START..END=Zone` for days
+     spent in another time zone); check it, then run it on the cleaned file with `--push`.
+   - WHOOP: `python tools/daily_job.py --days 60` once, with `WHOOP_CLIENT_ID` and
+     `WHOOP_CLIENT_SECRET` also set, loads the history the webhook never saw. Cycles (day
+     strain) have no webhook event and arrive only through this job.
+9. Daily job: in GitHub, Settings → Secrets and variables → Actions, add `SUPABASE_URL`,
+   `SUPABASE_SECRET_KEY` (or `SUPABASE_SERVICE_ROLE_KEY`), `WHOOP_CLIENT_ID`,
+   `WHOOP_CLIENT_SECRET` as secrets and `DAILY_JOB_ENABLED` = `true` as a variable.
+
+On Windows, run the tools with the Python that has the package installed, for example
+`py -3.12 tools\import_myjumplab.py ...`.
 
 ## Check it
 
