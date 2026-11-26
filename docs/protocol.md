@@ -51,11 +51,15 @@ At the gym
 
 At home, the same day
 
-13. In My Jump Lab, label the six jumps: take-off = first frame with both feet off the
-    ground; landing = first frame with a foot touching. Also note the frame where the
-    countermovement starts (for time to take-off).
-14. Export the CSV and upload it. The original video stays on the phone and is never
-    uploaded anywhere public.
+13. In My Jump Lab, label the six jumps in the order they were jumped: take-off = first
+    frame with both feet off the ground; landing = first frame with a foot touching.
+    Also note the frame where the countermovement starts (for time to take-off).
+14. Export the CSV and attach the labels to the node's set of that day:
+    `python tools/attach_video.py export.csv --date YYYY-MM-DD` prints the pairing
+    (a jump the node missed is shown as such); check it against what you saw, then add
+    `--push`. Do not import validation days with `tools/import_myjumplab.py`, which is
+    for the history only. The original video stays on the phone and is never uploaded
+    anywhere public.
 
 ## 4. Daily check-in (morning)
 

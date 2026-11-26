@@ -8,6 +8,9 @@ Noise-aware analysis for single-athlete readiness monitoring:
 - ``rawfile``      reader and writer for the node's HSR1 raw files
 - ``reliability``  typical error, minimal detectable change, combined error
 - ``agreement``    Bland-Altman agreement and day-split bias calibration (node vs video)
+- ``pairing``      order-preserving pairing of video labels with node jumps
+- ``myjumplab``    parse and clean My Jump Lab exports
+- ``public``       de-identified, publishable tables (data/public/)
 - ``baseline``     warm-up rule, count-based baselines, EWMA trend, Kalman level update
 - ``readiness``    multi-domain, noise-aware daily summary for the coach
 - ``checkin``      parser and validator for pasted daily check-ins

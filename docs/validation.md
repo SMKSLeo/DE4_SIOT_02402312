@@ -17,11 +17,13 @@ longer than the next-best jump of that session) excluded:
 | MDC, single jump | 4.7 cm | 1.96·√2·TE |
 | MDC, mean of 6 jumps | **1.9 cm** | 1.96·√2·TE/√6 |
 
-Reproduce: `python tools/import_myjumplab.py export.csv --athlete A01 --away
-2026-08-29..2026-09-23=Asia/Shanghai --away-assumed 2026-09-24..2026-09-27=Asia/Shanghai`
-writes `data/private/myjumplab_clean.csv` (55 jumps, 15 sessions, the 69.82 cm jump flagged
-and excluded); `honestsignal.reliability.typical_error` on the included jumps gives the
-pooled SD above (1.688 cm, 38 df). The data stay in `data/private/`, not in git.
+Reproduce: `python tools/reproduce.py` recomputes the table from the released history
+`data/public/cmj_myjumplab_history.csv` (55 jumps, 15 days, the 69.82 cm jump flagged and
+excluded; dates only) and gives the pooled SD above (1.688 cm, 38 df). That file was made
+from the app's export with `python tools/import_myjumplab.py export.csv --athlete A01
+--away 2026-08-29..2026-09-23=Asia/Shanghai --away-assumed 2026-09-24..2026-09-27=Asia/Shanghai`
+and `python tools/export_public.py --myjumplab data/private/myjumplab_clean.csv`; the
+cleaned file with clock times and places stays in `data/private/`, not in git.
 
 Why the *mean* of six and not the best: the mean is more sensitive to neuromuscular
 fatigue than the peak (Claudino et al. 2017), and it shrinks the error by √6.
@@ -42,7 +44,10 @@ These numbers are tested in `analysis/tests/test_reliability.py`.
 ## 3. Agreement study (node vs video)
 
 - Same jumps, both methods, at least two different days and ten pairs.
-- Pairing by order within the set; the start beep and flash confirm the order.
+- Pairing: video labels are attached to the node's set with `tools/attach_video.py`,
+  an order-preserving alignment on flight time (`honestsignal.pairing`), so a missed
+  jump or a false trigger does not shift later pairs; the start beep and flash on the
+  video confirm the order.
 - Compared: flight time (both measured directly), height, time to take-off.
 - Bland–Altman (1986): bias, SD of differences, 95 % limits of agreement with
   confidence intervals; regression of difference on mean to test for proportional bias.
@@ -52,7 +57,9 @@ These numbers are tested in `analysis/tests/test_reliability.py`.
 - Historical data set the rules and thresholds; data from 2026-11-26 onwards only test
   them.
 
-Run: `hs-validate pairs.csv` (or the *Jumps & validation* page).
+Run: the *Jumps & validation* page, `hs-validate pairs.csv`, or `python tools/reproduce.py`
+after `tools/export_public.py` (the report's numbers, including the detection rate and
+the go/no-go).
 
 ## 4. Detector behaviour on synthetic jumps
 
