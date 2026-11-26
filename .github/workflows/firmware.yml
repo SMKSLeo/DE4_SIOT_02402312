@@ -19,7 +19,7 @@ jobs:
     name: shared headers identical
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: bmi270.h copies match
         run: cmp firmware/selftest/bmi270.h firmware/node/src/hs_core/bmi270.h
       - name: ca_certs.h copies match
@@ -30,7 +30,7 @@ jobs:
     name: host unit tests (hs_core)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Build and run
         run: |
           if [ -f firmware/test/Makefile ]; then make -C firmware/test test; else echo "no host tests yet"; fi
@@ -39,7 +39,7 @@ jobs:
     name: compile for M5StickS3
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - uses: arduino/setup-arduino-cli@v2
 
