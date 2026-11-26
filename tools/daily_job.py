@@ -1,10 +1,14 @@
-#!/usr/bin/env python3
-"""Daily scheduled job (GitHub Actions, 09:30 London).
+"""Daily scheduled job (GitHub Actions, 09:30 London), also run by hand to backfill.
 
 1. WHOOP reconciliation: webhooks can be missed or duplicated, so the last
    three days of recovery, sleep, cycles and workouts are pulled again and
-   upserted (idempotent).
+   upserted (idempotent). Cycles (day strain) have no webhook event, so this
+   job is their only source.
 2. Keeps the free Supabase project active (it pauses after a week idle).
+
+Backfill once after connecting WHOOP, to load the history the webhook never saw:
+
+    python tools/daily_job.py --days 60
 
 Token refreshes go through honestsignal.whoop.ensure_fresh, which takes the
 same refresh lease as the whoop-webhook Edge Function, so the two never
@@ -14,6 +18,7 @@ Environment: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY (or SUPABASE_SECRET_KEY),
 WHOOP_CLIENT_ID, WHOOP_CLIENT_SECRET
 """
 
+import argparse
 import datetime as dt
 import os
 import sys
@@ -35,13 +40,16 @@ KINDS = {
 }
 
 
-def main() -> int:
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description="WHOOP reconciliation / backfill and Supabase keep-alive")
+    ap.add_argument("--days", type=int, default=3, help="how far back to pull (default 3)")
+    args = ap.parse_args(argv)
     db = SupabaseRest.from_env()
     if db is None:
-        print("SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY not set; nothing to do")
+        print("SUPABASE_URL / SUPABASE_SECRET_KEY (or SUPABASE_SERVICE_ROLE_KEY) not set; nothing to do")
         return 0
     tokens = db.select("whoop_tokens", {"select": "*"})
-    since = (dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=3)).isoformat()
+    since = (dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=args.days)).isoformat()
 
     def refresh(rt: str) -> dict:
         return whoop.refresh_token(os.environ["WHOOP_CLIENT_ID"], os.environ["WHOOP_CLIENT_SECRET"], rt)
@@ -78,7 +86,7 @@ def main() -> int:
                 )
             if rows:
                 db.insert("whoop_records", rows, upsert_on="kind,whoop_id")
-            print(f"{kind}: {len(rows)} records")
+            print(f"{kind}: {len(rows)} records since {since[:10]}")
     db.select("athletes", {"select": "id", "limit": "1"})  # keep-alive
     return 0
 

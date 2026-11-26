@@ -55,7 +55,7 @@ st.subheader("CMJ: session means with 95 % noise bars, and the estimated level")
 if sessions.empty:
     st.info("No CMJ sessions yet.")
 else:
-    st.altair_chart(charts.cmj_trend(sessions, TE_WITHIN_SESSION_CM), use_container_width=True)
+    st.altair_chart(charts.cmj_trend(sessions, TE_WITHIN_SESSION_CM), width="stretch")
     st.caption(
         f"Bars: ±1.96 × {TE_WITHIN_SESSION_CM} cm / √n (typical error of the mean). "
         "Line and band: Kalman estimate of the underlying level (inverse-variance update)."
@@ -70,13 +70,13 @@ with left:
         c["composite"] = [wellness_composite(r) for r in c.to_dict("records")]
         st.altair_chart(
             charts.line_with_band(c, "day", "composite", "Wellness (5–25, higher = worse)"),
-            use_container_width=True,
+            width="stretch",
         )
 with right:
     src = whoop if (not whoop.empty and "rhr_bpm" in whoop) else checkins
     if not src.empty and "rhr_bpm" in src:
         st.altair_chart(
-            charts.line_with_band(src, "day", "rhr_bpm", "Resting HR (bpm)"), use_container_width=True
+            charts.line_with_band(src, "day", "rhr_bpm", "Resting HR (bpm)"), width="stretch"
         )
 
 st.subheader("Decision")
@@ -84,7 +84,7 @@ st.caption("The system shows the evidence; the coach decides. The decision is sa
 reason = st.text_input("Reason (optional)")
 buttons = st.columns(len(DECISIONS))
 for b, decision in zip(buttons, DECISIONS, strict=False):
-    if b.button(decision.capitalize(), use_container_width=True):
+    if b.button(decision.capitalize(), width="stretch"):
         snapshot = {
             "headline": summary.headline,
             "signals": [

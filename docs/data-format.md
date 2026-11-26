@@ -141,3 +141,22 @@ holder's new token instead of refreshing again.
 `GET https://<project-ref>.supabase.co/rest/v1/published_cmj_daily?select=*` with the
 anon key returns `athlete` (pseudonymous code), `day`, `jumps`, `mean_height_cm`.
 Nothing else is readable with the anon key.
+
+## My Jump Lab history (cleaned CSV)
+
+`tools/import_myjumplab.py` turns the app's export into `data/private/myjumplab_clean.csv`
+(personal data, git-ignored) and uploads that file. One row per countermovement jump:
+
+| Column | Meaning |
+| --- | --- |
+| `athlete` | Pseudonymous code (A01); names and teams in the export are dropped |
+| `session_date_local`, `session_id` | Local date of the test; stable UUID v5 of athlete and date, so re-imports overwrite |
+| `idx` | Jump order within the session (by time) |
+| `ts_local`, `tz`, `tz_basis` | Wall-clock time as exported, the zone of the place it was recorded, and whether that place is `confirmed` or `assumed` |
+| `ts_utc` | `ts_local` in UTC (what the database stores) |
+| `flight_ms`, `height_cm` | Flight time from 240 fps video, and the app's height |
+| `height_from_flight_cm` | g·t²/8 with g = 9.81 m/s²; must match `height_cm` within 0.05 cm |
+| `ttt_ms`, `rsi_mod` | Empty for this app's flight-time jumps |
+| `include` | 0 = excluded from means (uploaded with the `voided` flag 512, kept for audit) |
+| `flags`, `note` | `suspect_frame_label`: more than 3 × TE (1.69 cm) from the session median in a session of 3 or more jumps; `height_flight_mismatch`: height disagrees with flight time |
+| `mjl_colour` | The app's colour tag, kept for reference, not used |
