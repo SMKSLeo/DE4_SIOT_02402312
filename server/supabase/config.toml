@@ -1,0 +1,20 @@
+# Supabase CLI configuration (supabase link / db push / functions deploy).
+project_id = "honestsignal"
+
+[api]
+schemas = ["public"]
+max_rows = 1000
+
+# Device and webhook endpoints authenticate themselves (device token, WHOOP
+# HMAC signature, signed OAuth state), so the platform JWT check is off for them.
+[functions.device-ingest]
+verify_jwt = false
+
+[functions.device-raw]
+verify_jwt = false
+
+[functions.whoop-webhook]
+verify_jwt = false
+
+[functions.whoop-oauth]
+verify_jwt = false

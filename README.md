@@ -1,37 +1,103 @@
 # HonestSignal
 
 **Separating real change from noise in single-athlete readiness monitoring.**
-DESE71003 Sensing and Internet of Things coursework, MEng Design Engineering, Imperial College London.
 
-> Work in progress. This first commit contains the node bring-up firmware;
-> the node firmware, server, analysis package and dashboard follow.
+DESE71003 Sensing and Internet of Things · MEng Design Engineering · Imperial College London ·
+Ziheng (Leo) Liu
 
-A waist-worn IMU node measures countermovement jumps (CMJ) at 800 Hz and uploads them
-over HTTPS. The system combines them with a daily check-in, a training log and WHOOP
-data, and judges every change against the athlete's own measurement noise, so the coach
-can tell a real decline from a bad day of measuring.
+[![firmware](https://github.com/SMKSLeo/DE4_SIoT_02402312/actions/workflows/firmware.yml/badge.svg)](.github/workflows/firmware.yml)
+[![analysis](https://github.com/SMKSLeo/DE4_SIoT_02402312/actions/workflows/analysis.yml/badge.svg)](.github/workflows/analysis.yml)
+[![server](https://github.com/SMKSLeo/DE4_SIoT_02402312/actions/workflows/server.yml/badge.svg)](.github/workflows/server.yml)
 
-## Start here
+A coach decides every day whether an athlete should progress, maintain, adjust or
+deload. Single readings mislead: the athlete's own countermovement-jump (CMJ) height
+varies by 1.7 cm from jump to jump, so a 1 cm dip means nothing and a 3 cm dip after an
+easy week means a lot. HonestSignal measures CMJ with a waist-worn IMU node, combines it
+with a daily check-in, the training log and WHOOP data, and judges every change against
+the athlete's measured noise and the training plan, so the coach sees which changes are
+real and whether they were expected.
 
-| You want to | Go to |
-| --- | --- |
-| Flash and check a new node | [`firmware/README.md`](firmware/README.md) |
+## System
 
-## Repository layout
-
+```mermaid
+flowchart LR
+  N["M5StickS3 node<br/>BMI270 · 800 Hz · on-device CMJ detection"] -- "HTTPS · device token<br/>store-and-forward" --> S["Supabase<br/>Edge Functions · Postgres + RLS · Storage"]
+  W["WHOOP API v2"] -- "signed webhooks + daily pull" --> S
+  V["240 fps video<br/>(My Jump Lab)"] --> S
+  F["Check-in and<br/>training-log forms"] --> S
+  S --> A["honestsignal (Python)<br/>noise model · baselines · fusion"] --> D["Streamlit dashboard<br/>coach decision log"]
+  S --> R["REST API<br/>published daily CMJ"]
 ```
-firmware/
-  selftest/        day-one bring-up checks for the M5StickS3
-  node/src/hs_core portable C++ shared by the sketches and host tests
-tools/             helper scripts (CA certificate header generator)
-.github/workflows/ CI: firmware compile and consistency checks
+
+Details and design decisions: [`docs/architecture.md`](docs/architecture.md) and
+[`docs/decisions/`](docs/decisions/).
+
+## What is in the repository
+
+| Path | Contents | Verified by |
+| --- | --- | --- |
+| [`firmware/selftest/`](firmware/selftest/) | Day-one bring-up: eight pass/fail checks (IMU config, gravity, six faces, sample rate, clipping, Wi-Fi + NTP, HTTPS upload, battery) | compiled for `m5stack:esp32:m5stack_sticks3` in CI |
+| [`firmware/node/`](firmware/node/) | Sensing node: FIFO capture at 800 Hz, streaming CMJ detector, measured sample rate, PSRAM raw capture, flash queue, verified-TLS upload | compiled in CI; awaiting hardware validation |
+| [`firmware/node/src/hs_core/`](firmware/node/src/hs_core/) | Portable C++ core: BMI270 map, detector, HSR1 format, JSON writer | 19 host unit tests (`-Werror -Wconversion`) |
+| [`server/supabase/`](server/supabase/) | Schema with constraints and row-level security; Edge Functions for the node and WHOOP | Deno type-check and tests; migrations + smoke test on PostgreSQL |
+| [`analysis/`](analysis/) | `honestsignal` package: detector reference, phase analysis, simulator, reliability, Bland–Altman, baselines, fusion | 35 pytest tests, including a C++ ↔ Python detector cross-check |
+| [`dashboard/`](dashboard/) | Coach and athlete interface (Streamlit), demo mode on synthetic data | rendered headless in CI |
+| [`tools/`](tools/) | Device tokens, WHOOP link, My Jump Lab import, daily job, CA header | |
+| [`docs/`](docs/) | Architecture, protocol, data formats, validation, security and privacy | |
+| [`report/`](report/) | LaTeX source of the report (IEEE format) | |
+
+## Key numbers
+
+| | Value | Source |
+| --- | --- | --- |
+| Athlete's typical error between jumps (video) | 1.69 cm (CV 3.2 %) | 55 historical jumps, Hopkins (2000) |
+| Smallest real change in a 6-jump mean (video) | 1.9 cm | 1.96·√2·TE/√6 |
+| Same with a node whose error SD is 2.0 cm | 3.0 cm | √(TE² + σ²) |
+| Node timing resolution | 1.25 ms ≈ 0.2 cm of height | 800 Hz |
+| Go/no-go for the node (2026-11-30) | ≥ 5/6 jumps detected; SD(node − video) ≤ 2 cm | [`docs/validation.md`](docs/validation.md) |
+
+## Quick start
+
+**Flash and check a node** — [`firmware/README.md`](firmware/README.md): Arduino IDE 2,
+M5Stack board package, M5Unified; open `firmware/selftest/selftest.ino`, upload, follow
+the screens.
+
+**Run the analysis and the dashboard on synthetic data**
+
+```bash
+pip install -e "analysis[dev]" streamlit altair
+make -C firmware/test test tools      # C++ unit tests + detector CLI
+pytest analysis/tests                 # Python tests (includes the C++ cross-check)
+streamlit run dashboard/app.py        # demo mode without credentials
 ```
 
-## Data and privacy
+**Set up the backend** — [`server/README.md`](server/README.md).
 
-No personal or health data is committed. Secrets (`secrets.h`, `.env`) are git-ignored.
-Imperial brand fonts and logos are excluded from the repository.
+## Measurement protocol
+
+Six CMJ (2 × 3) after the RAMP warm-up, before training, node on the sacrum, filmed at
+240 fps for validation; daily morning check-in; training log after each session.
+Full procedure: [`docs/protocol.md`](docs/protocol.md).
+
+## Data, privacy and security
+
+No personal data are committed: the repository holds code, documentation and synthetic
+data only. Real data live in Supabase under a pseudonymous athlete code with row-level
+security; video stays on the athlete's phone. Device tokens are stored as hashes, TLS
+certificates are verified on the node, WHOOP webhooks are HMAC-checked. The anon API key
+can read only the published daily CMJ means. See
+[`docs/security-privacy.md`](docs/security-privacy.md).
+
+Imperial College brand fonts and logos are not redistributed here.
+
+## Use of AI
+
+This repository was built with substantial help from Claude (Anthropic), an AI
+assistant: code, tests and documentation were drafted with it under the author's
+direction, and commits made with it are marked as such. The author set the goals, made
+the final design decisions, collects and validates the data, and writes the report.
+The AI-use declaration in the report gives the details.
 
 ## Licence
 
-MIT, see [LICENSE](LICENSE).
+Code and documentation: MIT ([LICENSE](LICENSE)).
