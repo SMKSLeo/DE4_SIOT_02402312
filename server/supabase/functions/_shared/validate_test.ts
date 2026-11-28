@@ -39,10 +39,15 @@ Deno.test("bad values are rejected", () => {
   assert(!parseSession({ ...good, jumps: [{ ...good.jumps[0], flight_ms: Number.NaN }] }).ok);
 });
 
+Deno.test("a clipped landing (|a| above 16 g on several axes) is accepted", () => {
+  // First home test, 28 Nov 2026: 25.575 g was refused by the old 20 g bound.
+  assert(parseSession({ ...good, jumps: [{ ...good.jumps[0], landing_peak_g: 25.575, flags: 1 }] }).ok);
+});
+
 Deno.test("a rejection names the field and its allowed range", () => {
-  const r = parseSession({ ...good, jumps: [{ ...good.jumps[0], landing_peak_g: 23.5 }] });
+  const r = parseSession({ ...good, jumps: [{ ...good.jumps[0], landing_peak_g: 31 }] });
   assert(!r.ok);
-  if (!r.ok) assertEquals(r.error, "jumps[0].landing_peak_g: 23.5 is not a number in [0, 20]");
+  if (!r.ok) assertEquals(r.error, "jumps[0].landing_peak_g: 31 is not a number in [0, 28]");
   const s = parseSession({ ...good, odr_measured_hz: 650 });
   assert(!s.ok);
   if (!s.ok) assert(s.error.startsWith("odr_measured_hz: 650"));

@@ -5,6 +5,10 @@ export type Result<T> = { ok: true; value: T } | { ok: false; error: string };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const MAX_JUMPS = 50;
+// |a| is the norm of three axes, each clipped at +/-16 g, so it can reach
+// 16 * sqrt(3) = 27.7 g; a clipped reading is still a valid report (it is
+// flagged on the node), not malformed data.
+const MAX_NORM_G = 28;
 
 export interface JumpRow {
   idx: number;
@@ -93,11 +97,11 @@ export function parseSession(payload: unknown): Result<{ session: SessionRow; ju
       height_cm: at(`jumps[${k}].height_cm`, () => num(j.height_cm, 0, 500) as number),
       ttt_ms: at(`jumps[${k}].ttt_ms`, () => num(j.ttt_ms, 0, 10000)),
       rsi_mod: at(`jumps[${k}].rsi_mod`, () => num(j.rsi_mod, 0, 10)),
-      propulsion_peak_g: at(`jumps[${k}].propulsion_peak_g`, () => num(j.propulsion_peak_g, 0, 20)),
-      unweight_min_g: at(`jumps[${k}].unweight_min_g`, () => num(j.unweight_min_g, 0, 20)),
-      landing_peak_g: at(`jumps[${k}].landing_peak_g`, () => num(j.landing_peak_g, 0, 20)),
-      quiet_mean_g: at(`jumps[${k}].quiet_mean_g`, () => num(j.quiet_mean_g, 0, 20)),
-      quiet_sd_g: at(`jumps[${k}].quiet_sd_g`, () => num(j.quiet_sd_g, 0, 20)),
+      propulsion_peak_g: at(`jumps[${k}].propulsion_peak_g`, () => num(j.propulsion_peak_g, 0, MAX_NORM_G)),
+      unweight_min_g: at(`jumps[${k}].unweight_min_g`, () => num(j.unweight_min_g, 0, MAX_NORM_G)),
+      landing_peak_g: at(`jumps[${k}].landing_peak_g`, () => num(j.landing_peak_g, 0, MAX_NORM_G)),
+      quiet_mean_g: at(`jumps[${k}].quiet_mean_g`, () => num(j.quiet_mean_g, 0, MAX_NORM_G)),
+      quiet_sd_g: at(`jumps[${k}].quiet_sd_g`, () => num(j.quiet_sd_g, 0, MAX_NORM_G)),
       flags: at(`jumps[${k}].flags`, () => int(j.flags ?? 0, 0, 65535) as number),
       confidence: at(`jumps[${k}].confidence`, () => num(j.confidence, 0, 1)),
     }));
