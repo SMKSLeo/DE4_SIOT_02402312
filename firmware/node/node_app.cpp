@@ -176,7 +176,8 @@ void drawIdle() {
     text(4, 80, TFT_LIGHTGREY, &fonts::Font2, textdatum_t::top_left, "clock: %s", netTimeSource());
   } else if (g_infoPage == 2) {
     text(4, 24, TFT_WHITE, &fonts::Font2, textdatum_t::top_left, "Storage");
-    text(4, 44, TFT_LIGHTGREY, &fonts::Font2, textdatum_t::top_left, "queued sets: %u", queueCount());
+    text(4, 44, TFT_LIGHTGREY, &fonts::Font2, textdatum_t::top_left, "queued %u  rejected %u", queueCount(),
+         rejectedCount());
     text(4, 62, TFT_LIGHTGREY, &fonts::Font2, textdatum_t::top_left, "flash free: %lu kB",
          static_cast<unsigned long>(storageFreeBytes() / 1024));
     text(4, 80, TFT_LIGHTGREY, &fonts::Font2, textdatum_t::top_left, "raw buffer: %s %lu s",
@@ -238,7 +239,13 @@ void drawMessage(const char* title, const char* line1, const char* line2, uint16
 // ---------------------------------------------------------------------------
 // Uploads
 
-// Uploads the oldest queued set. Returns true when it was accepted and removed.
+// The server refused the content itself (malformed or out-of-range data), as
+// opposed to network trouble (negative codes), server faults (5xx) or
+// credentials and device set-up (401, 403, 409), which a later retry can fix.
+bool permanentRejection(int code) { return code == 400 || code == 413 || code == 422; }
+
+// Uploads the oldest queued set. Returns true when it left the queue
+// (accepted, or refused as invalid and set aside), false to retry later.
 bool uploadOldest() {
   if (strlen(HS_INGEST_URL) == 0 || strlen(HS_RAW_URL) == 0 || strlen(HS_DEVICE_TOKEN) == 0) {
     snprintf(g_uploadStatus, sizeof(g_uploadStatus), "server not configured");
@@ -254,18 +261,33 @@ bool uploadOldest() {
   queuePaths(uuid, jp, rp);
   File jf = LittleFS.open(jp, "r");
   if (!jf) return false;
-  const int code = netPost(HS_INGEST_URL, "application/json", jf, jf.size(), uuid, nullptr);
+  String reply;
+  const int code = netPost(HS_INGEST_URL, "application/json", jf, jf.size(), uuid, &reply);
   jf.close();
   if (code < 200 || code >= 300) {
+    Serial.printf("[upload] %s refused: HTTP %d %s\n", uuid, code, reply.c_str());
+    if (permanentRejection(code)) {
+      // Retrying cannot help and would block every set queued behind it.
+      queueSetAside(uuid);
+      snprintf(g_uploadStatus, sizeof(g_uploadStatus), "set rejected (HTTP %d), kept aside", code);
+      return true;
+    }
     snprintf(g_uploadStatus, sizeof(g_uploadStatus), "upload failed: HTTP %d", code);
     return false;
   }
   if (LittleFS.exists(rp)) {
     File rf = LittleFS.open(rp, "r");
     if (rf) {
-      const int rc = netPost(HS_RAW_URL, "application/octet-stream", rf, rf.size(), uuid, nullptr);
+      String rawReply;
+      const int rc = netPost(HS_RAW_URL, "application/octet-stream", rf, rf.size(), uuid, &rawReply);
       rf.close();
       if (rc < 200 || rc >= 300) {
+        Serial.printf("[upload] %s raw refused: HTTP %d %s\n", uuid, rc, rawReply.c_str());
+        if (permanentRejection(rc)) {  // metrics are in; keep the raw file for diagnosis
+          queueSetAside(uuid);
+          snprintf(g_uploadStatus, sizeof(g_uploadStatus), "raw rejected (HTTP %d), kept aside", rc);
+          return true;
+        }
         // Metrics are in; raw retried later (the server upserts by session id).
         snprintf(g_uploadStatus, sizeof(g_uploadStatus), "raw upload failed: HTTP %d", rc);
         return false;

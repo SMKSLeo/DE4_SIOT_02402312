@@ -39,6 +39,15 @@ Deno.test("bad values are rejected", () => {
   assert(!parseSession({ ...good, jumps: [{ ...good.jumps[0], flight_ms: Number.NaN }] }).ok);
 });
 
+Deno.test("a rejection names the field and its allowed range", () => {
+  const r = parseSession({ ...good, jumps: [{ ...good.jumps[0], landing_peak_g: 23.5 }] });
+  assert(!r.ok);
+  if (!r.ok) assertEquals(r.error, "jumps[0].landing_peak_g: 23.5 is not a number in [0, 20]");
+  const s = parseSession({ ...good, odr_measured_hz: 650 });
+  assert(!s.ok);
+  if (!s.ok) assert(s.error.startsWith("odr_measured_hz: 650"));
+});
+
 Deno.test("crypto helpers", async () => {
   assertEquals(crc32(new TextEncoder().encode("123456789")), 0xcbf43926);
   assertEquals(
