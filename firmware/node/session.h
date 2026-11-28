@@ -38,6 +38,10 @@ uint16_t queueCount();
 bool queueOldest(char uuidOut[37]);
 void queuePaths(const char* uuid, char jsonPath[64], char rawPath[64]);
 bool queueRemove(const char* uuid);
+// Moves a set the server refused as invalid out of the queue into /rejected,
+// so it cannot block the sets behind it; the files are kept for diagnosis.
+bool queueSetAside(const char* uuid);
+uint16_t rejectedCount();
 uint32_t storageFreeBytes();
 
 // Writes /q/<uuid>.json (session metadata and jumps) and /q/<uuid>.hsr (raw

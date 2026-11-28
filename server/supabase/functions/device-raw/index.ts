@@ -25,9 +25,13 @@ Deno.serve(async (req) => {
   try {
     info = checkHsr(raw);
   } catch (e) {
+    console.warn(`[device-raw] 422 from ${device.id} (${sessionId}): ${(e as Error).message}`);
     return error(422, `invalid HSR1 file: ${(e as Error).message}`);
   }
-  if (info.sessionId !== sessionId) return error(422, "x-session-id does not match the file");
+  if (info.sessionId !== sessionId) {
+    console.warn(`[device-raw] 422 from ${device.id}: header session ${info.sessionId} != ${sessionId}`);
+    return error(422, "x-session-id does not match the file");
+  }
 
   const { data: session } = await db.from("cmj_sessions").select("id, device_id").eq("id", sessionId).maybeSingle();
   if (!session) return error(409, "upload the session JSON first");

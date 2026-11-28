@@ -18,6 +18,7 @@ namespace node {
 namespace {
 
 constexpr const char* kQueueDir = "/q";
+constexpr const char* kRejectedDir = "/rejected";
 bool g_fsReady = false;
 char g_json[12288];
 
@@ -213,6 +214,29 @@ bool queueRemove(const char* uuid) {
   if (LittleFS.exists(jp)) ok = LittleFS.remove(jp) && ok;
   if (LittleFS.exists(rp)) ok = LittleFS.remove(rp) && ok;
   return ok;
+}
+
+bool queueSetAside(const char* uuid) {
+  if (!g_fsReady) return false;
+  if (!LittleFS.exists(kRejectedDir)) LittleFS.mkdir(kRejectedDir);
+  char jp[64], rp[64], jd[64], rd[64];
+  queuePaths(uuid, jp, rp);
+  snprintf(jd, sizeof(jd), "%s/%s.json", kRejectedDir, uuid);
+  snprintf(rd, sizeof(rd), "%s/%s.hsr", kRejectedDir, uuid);
+  bool ok = true;
+  if (LittleFS.exists(jp)) ok = LittleFS.rename(jp, jd) && ok;
+  if (LittleFS.exists(rp)) ok = LittleFS.rename(rp, rd) && ok;
+  return ok || queueRemove(uuid);
+}
+
+uint16_t rejectedCount() {
+  if (!g_fsReady || !LittleFS.exists(kRejectedDir)) return 0;
+  uint16_t n = 0;
+  File dir = LittleFS.open(kRejectedDir);
+  for (File e = dir.openNextFile(); e; e = dir.openNextFile()) {
+    if (strstr(e.name(), ".json")) ++n;
+  }
+  return n;
 }
 
 bool sessionSave(const SetData& s, const Recorder& rec) {

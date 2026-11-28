@@ -44,7 +44,11 @@ Deno.serve(async (req) => {
   if (body.type !== "session") return error(400, "unknown type");
   if (!device.athlete_id) return error(409, "device is not assigned to an athlete");
   const parsed = parseSession(body.payload);
-  if (!parsed.ok) return error(422, parsed.error);
+  if (!parsed.ok) {
+    // Logged so a rejected upload can be diagnosed from the function logs.
+    console.warn(`[device-ingest] 422 from ${device.id}: ${parsed.error}`);
+    return error(422, parsed.error);
+  }
   const { session, jumps } = parsed.value;
 
   const { error: se } = await db.from("cmj_sessions").upsert(
