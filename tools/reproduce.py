@@ -18,6 +18,7 @@ example node-vs-video agreement before the first validation day) prints as
 """
 
 import argparse
+import datetime as dt
 import json
 import math
 import sys
@@ -29,8 +30,9 @@ import pandas as pd
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO / "analysis"))
 
+from honestsignal import coverage  # noqa: E402
 from honestsignal.agreement import bland_altman, day_split_calibration, go_no_go  # noqa: E402
-from honestsignal.constants import JUMPS_PER_SESSION, VIDEO_FPS, G  # noqa: E402
+from honestsignal.constants import JUMPS_PER_SESSION, MONITOR_END, MONITOR_START, VIDEO_FPS, G  # noqa: E402
 from honestsignal.reliability import combined_error, mdc, typical_error  # noqa: E402
 
 DATA = REPO / "data" / "public"
@@ -129,12 +131,29 @@ def system_numbers(sessions: pd.DataFrame) -> dict:
     return out
 
 
+def coverage_numbers(cov: pd.DataFrame) -> dict:
+    """Data completeness over the monitoring week (requirement R8), e.g. CovWhoop = "7/7"."""
+    names = {
+        "checkin": "Checkin",
+        "training": "Training",
+        "whoop": "Whoop",
+        "node": "Node",
+        "video": "Video",
+        "decision": "Decision",
+    }
+    out = {f"Cov{names[s]}": f"{n}/{m}" for s, (n, m) in coverage.completeness(cov).items()}
+    out["CovDays"] = len(cov)
+    out["CovAllSources"] = coverage.all_sources_days(cov)
+    return out
+
+
 # Macros the report may use before their data exist; they print "--" until then,
 # so the report always compiles.
 LATER = (
     "Attempted Detected DetectionPct Pairs PairDays Bias BiasLo BiasHi SDdiff SDdiffCal LoALo LoAHi "
     "FlightBias FlightSD Combined MDCnode GoNoGo "
-    "Sets OdrMean Overflows UploadMedian UploadPninetyfive SeqMissing"
+    "Sets OdrMean Overflows UploadMedian UploadPninetyfive SeqMissing "
+    "CovCheckin CovTraining CovWhoop CovNode CovVideo CovDecision CovDays CovAllSources"
 ).split()
 
 
@@ -151,7 +170,9 @@ def write_numbers(values: dict) -> None:
     )
 
 
-def figures(h: pd.DataFrame, jumps: pd.DataFrame | None, te: float) -> list[Path]:
+def figures(
+    h: pd.DataFrame, jumps: pd.DataFrame | None, te: float, cov: pd.DataFrame | None = None
+) -> list[Path]:
     try:
         import matplotlib
 
@@ -207,6 +228,33 @@ def figures(h: pd.DataFrame, jumps: pd.DataFrame | None, te: float) -> list[Path
             fig.savefig(path, metadata={"CreationDate": None})
             plt.close(fig)
             made.append(path)
+
+    if cov is not None and cov.to_numpy().any():
+        # Which source has data on which day: filled = data, outline = none.
+        fig, ax = plt.subplots(figsize=(3.5, 1.5))
+        labels = ["check-in", "training", "WHOOP", "node", "video", "decision"]
+        for i, src in enumerate(coverage.SOURCES):
+            for k, has in enumerate(cov[src].to_numpy()):
+                ax.scatter(
+                    k,
+                    i,
+                    s=36,
+                    marker="s",
+                    color="#257de0" if has else "white",
+                    edgecolors="#257de0" if has else "#b0b0b0",
+                    linewidths=0.8,
+                )
+        ax.set_yticks(range(len(labels)), labels)
+        ax.set_xticks(range(len(cov)), [pd.Timestamp(d).strftime("%d %b") for d in cov.index], rotation=0)
+        ax.invert_yaxis()
+        ax.tick_params(labelsize=6, length=0)
+        for side in ("left", "bottom"):
+            ax.spines[side].set_visible(False)
+        fig.tight_layout()
+        path = FIGURES / "fig_coverage.pdf"
+        fig.savefig(path, metadata={"CreationDate": None})
+        plt.close(fig)
+        made.append(path)
     return made
 
 
@@ -231,6 +279,13 @@ def main(argv: list[str] | None = None) -> int:
         values.update(agreement_numbers(jumps, te))
     if (args.data / "cmj_sessions.csv").exists():
         values.update(system_numbers(pd.read_csv(args.data / "cmj_sessions.csv")))
+    cov = coverage.daily_coverage(
+        coverage.load_tables(args.data),
+        dt.date.fromisoformat(MONITOR_START),
+        dt.date.fromisoformat(MONITOR_END),
+    )
+    if cov.to_numpy().any():
+        values.update(coverage_numbers(cov))
     values = {k: v for k, v in values.items() if not (isinstance(v, float) and math.isnan(v))}
     write_numbers(values)
     print(f"wrote {shown(GENERATED / 'numbers.tex')}")
@@ -238,7 +293,7 @@ def main(argv: list[str] | None = None) -> int:
         if not k.startswith("_"):
             print(f"  \\Hs{k} = {v}")
     if not args.no_figures:
-        for p in figures(h, jumps, te):
+        for p in figures(h, jumps, te, cov):
             print(f"wrote {shown(p)}")
     return 0
 

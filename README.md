@@ -77,6 +77,9 @@ streamlit run dashboard/app.py        # demo mode without credentials
 ```bash
 pip install -e "analysis[plots]"
 python tools/reproduce.py             # writes report/generated/numbers.tex and report/figures/
+python tools/coverage.py              # which source has data on which day of the monitoring week
+python tools/plot_jump.py data/private/<set>.hsr --video <take-off> <landing> --flash <frame>
+                                      # one jump's waveform, phases, node and video events
 ```
 
 The report quotes numbers through the macros in `numbers.tex`, so text, tables and
