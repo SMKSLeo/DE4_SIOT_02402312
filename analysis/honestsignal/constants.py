@@ -34,3 +34,8 @@ NODE_GO_SD_CM = 2.0
 
 NODE_GO_DETECTION = 5 / 6
 """Go/no-go criterion: at least 5 of 6 jumps detected automatically."""
+
+MONITOR_START = "2026-11-29"
+MONITOR_END = "2026-12-05"
+"""The monitoring week (inclusive): every source is expected daily, the node
+and video on test days. Completeness is reported over this period."""

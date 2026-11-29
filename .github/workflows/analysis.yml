@@ -20,7 +20,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install
-        run: pip install -e "analysis[dev]" streamlit altair
+        run: pip install -e "analysis[dev,plots]" streamlit altair
       - name: Lint
         run: ruff check analysis dashboard tools
       - name: Build the C++ detector for the cross-check

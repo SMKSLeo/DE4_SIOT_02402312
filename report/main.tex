@@ -175,7 +175,7 @@ Submitted  & \submitDate \\
 
 \begin{IEEEkeywords}
 Internet of Things, athlete monitoring, data fusion, countermovement jump,
-typical error, Granger causality
+typical error, Bland--Altman, store-and-forward
 \end{IEEEkeywords}
 
 % ---------------------------------------------------------------------
@@ -192,9 +192,12 @@ My Jump validity \cite{balsalobre2015}; sRPE \cite{foster2001}; existing product
 
 \subsection{Research Questions and Contributions}
 \begin{itemize}
-\item \textbf{RQ1}: How much of the day-to-day CMJ variation exceeds measurement noise?
-\item \textbf{RQ2}: Which of load, state and CMJ moves first, and with what lag?
-\item \textbf{RQ3}: Does the coach's rule flag real CMJ declines earlier than simple baselines?
+\item \textbf{RQ1} (measurement): How reliably does a waist-worn IMU detect CMJs and reproduce
+  240 fps video flight time, and is its error small enough to judge individual change?
+\item \textbf{RQ2} (fusion): Over the monitoring week, where do training load, morning state,
+  WHOOP recovery and CMJ agree or conflict, day by day?
+\item \textbf{RQ3} (decision): In a chronological replay using only data available at the time,
+  does a valid CMJ with its noise band change the recommendation made from morning state alone?
 \end{itemize}
 \todo{Contributions; starting point.}
 
@@ -224,7 +227,9 @@ My Jump validity \cite{balsalobre2015}; sRPE \cite{foster2001}; existing product
 \todo{Hardware or phone path; agreement with My Jump \cite{blandaltman1986}.}
 
 \subsection{Communication and Protocols}
-\todo{BLE, MQTT/TLS, HTTPS; measured loss and latency.}
+\todo{HTTPS with certificate validation and device token (why not MQTT: one device, one burst per set,
+per-set acknowledgement drives store-and-forward); NTP/RTC; measured latency (\HsUploadMedian\,s) and the
+backfill after the HTTP 422 fault (\HsSets{} sets, \HsSeqMissing{} missing).}
 
 \subsection{Storage and API}
 \todo{Schema and endpoints.}
@@ -238,15 +243,20 @@ My Jump validity \cite{balsalobre2015}; sRPE \cite{foster2001}; existing product
 \todo{Multi-rate alignment; personal baselines.}
 
 \subsection{Measurement Error (RQ1)}
-\todo{TE, CV, SWC \cite{hopkins2000}.}
+\todo{History: TE \HsTE\,cm, CV \HsCV\,\%, MDC (6 jumps) \HsMDCsix\,cm \cite{hopkins2000}.
+Node vs video: detection \HsDetected/\HsAttempted; flight bias \HsFlightBias\,ms; height bias \HsBias\,cm,
+LoA \HsLoALo{} to \HsLoAHi\,cm \cite{blandaltman1986}; day-split calibration; node MDC \HsMDCnode\,cm;
+go/no-go \HsGoNoGo. Fig.: waveform (tools/plot_jump.py) and Bland--Altman.}
 
-\subsection{Temporal Structure}
-\todo{Stationarity, autocorrelation.}
+\subsection{Data Completeness}
+\todo{Fig.\ coverage (fig\_coverage.pdf): check-in \HsCovCheckin, training \HsCovTraining,
+WHOOP \HsCovWhoop, node \HsCovNode{} test days; days with all sources \HsCovAllSources.}
 
-\subsection{Lagged Relationships (RQ2)}
-\todo{Cross-correlation; Granger in both directions \cite{granger1969}.}
+\subsection{Daily Fusion and Case Days (RQ2)}
+\todo{Daily multi-source figure with noise bands; two case days where sources agree or conflict.
+Lagged correlation only as exploration (one week is too short for Granger tests).}
 
-\subsection{Formalising the Coach Rule (RQ3)}
+\subsection{Decision Replay (RQ3)}
 \todo{Rule definition vs baselines; lead time, hits, false alarms.}
 
 % ---------------------------------------------------------------------

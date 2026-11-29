@@ -120,6 +120,33 @@ def world_vertical(
     return fz, tilt
 
 
+def vertical_kinematics(
+    acc_g: np.ndarray,
+    gyr_dps: np.ndarray,
+    fs_hz: float,
+    onset: int,
+    landing: float,
+    quiet_s: float = 0.5,
+    track: bool = True,
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Vertical velocity v (m/s) and displacement s (m) from onset to landing, and tilt (deg).
+
+    v[k] and s[k] belong to window sample onset + k (both zero at onset);
+    tilt covers the window up to just after landing. The quiet stance used for
+    the gravity direction is the quiet_s seconds ending 50 ms before onset.
+    """
+    q0 = max(0, onset - int(round((quiet_s + 0.05) * fs_hz)))
+    q1 = max(q0 + 10, onset - int(round(0.05 * fs_hz)))
+    i_ld = int(np.floor(landing))
+    fz, tilt = world_vertical(acc_g[: i_ld + 2], gyr_dps[: i_ld + 2], fs_hz, slice(q0, q1), track=track)
+    a = (fz - 1.0) * G
+    dt = 1.0 / fs_hz
+    seg = a[onset : i_ld + 1]
+    v = np.concatenate([[0.0], np.cumsum(0.5 * (seg[1:] + seg[:-1]) * dt)])
+    s = np.concatenate([[0.0], np.cumsum(0.5 * (v[1:] + v[:-1]) * dt)])
+    return v, s, tilt
+
+
 def analyse_phases(
     acc_g: np.ndarray,
     gyr_dps: np.ndarray,
@@ -139,16 +166,10 @@ def analyse_phases(
     take-off velocity v_to = g (t_landing - t_apex) and a refined take-off
     time 2 t_apex - t_landing, which is used for the propulsion phase.
     """
-    q0 = max(0, onset - int(round((quiet_s + 0.05) * fs_hz)))
-    q1 = max(q0 + 10, onset - int(round(0.05 * fs_hz)))
     i_to = int(np.floor(takeoff))
     i_ld = int(np.floor(landing))
-    fz, tilt = world_vertical(acc_g[: i_ld + 2], gyr_dps[: i_ld + 2], fs_hz, slice(q0, q1), track=track)
-    a = (fz - 1.0) * G
     dt = 1.0 / fs_hz
-    seg = a[onset : i_ld + 1]
-    v = np.concatenate([[0.0], np.cumsum(0.5 * (seg[1:] + seg[:-1]) * dt)])  # v[k] at sample onset + k
-    s = np.concatenate([[0.0], np.cumsum(0.5 * (v[1:] + v[:-1]) * dt)])
+    v, s, tilt = vertical_kinematics(acc_g, gyr_dps, fs_hz, onset, landing, quiet_s=quiet_s, track=track)
 
     # Apex: first downward zero crossing of velocity after the detected take-off.
     k_to = i_to - onset

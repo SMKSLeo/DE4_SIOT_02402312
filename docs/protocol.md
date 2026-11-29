@@ -60,6 +60,13 @@ At home, the same day
     `--push`. Do not import validation days with `tools/import_myjumplab.py`, which is
     for the history only. The original video stays on the phone and is never uploaded
     anywhere public.
+15. For the waveform figure, note three frame numbers of one jump: the node's white
+    flash at the start of the set, take-off and landing. Download the set's raw file
+    from Storage (bucket raw-imu) into `data/private/` and run
+    `python tools/plot_jump.py data/private/<set>.hsr --jump N --video <take-off> <landing> --flash <flash>`.
+
+A rest day is logged as a training row of 0 minutes (load 0), so that "rest" and
+"not recorded" can be told apart in the completeness table (`tools/coverage.py`).
 
 ## 4. Daily check-in (morning)
 
