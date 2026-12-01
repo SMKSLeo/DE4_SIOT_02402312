@@ -1,0 +1,81 @@
+{
+  "simulation": true,
+  "detector_at_node_settings": {
+    "SimJumps": 300,
+    "SimDetected": 300,
+    "SimDetectionPct": 100.0,
+    "SimExtra": 0,
+    "SimCritical": 0,
+    "SimFlightBiasTrue": 21.1,
+    "SimFlightSDTrue": 3.5,
+    "SimTakeoffErr": -19.8,
+    "SimLandingErr": 1.3,
+    "SimFlightBiasVideo": 21.1,
+    "SimFlightSDVideo": 3.8,
+    "SimVideoSD": 1.6,
+    "SimHeightBiasVideo": 3.03,
+    "SimHeightSDVideo": 0.74
+  },
+  "sample_rate": [
+    {
+      "rate_hz": 800.0,
+      "detected_pct": 100.0,
+      "extra": 0,
+      "flight_bias_ms": 21.08,
+      "flight_sd_ms": 3.46,
+      "height_bias_cm": 3.03,
+      "height_sd_cm": 0.7,
+      "ttt_bias_ms": -36.2,
+      "ttt_sd_ms": 4.4,
+      "landing_peak_pct_of_800": 100.0
+    },
+    {
+      "rate_hz": 400.0,
+      "detected_pct": 100.0,
+      "extra": 0,
+      "flight_bias_ms": 20.99,
+      "flight_sd_ms": 3.46,
+      "height_bias_cm": 3.01,
+      "height_sd_cm": 0.7,
+      "ttt_bias_ms": -36.4,
+      "ttt_sd_ms": 4.5,
+      "landing_peak_pct_of_800": 100.0
+    },
+    {
+      "rate_hz": 200.0,
+      "detected_pct": 100.0,
+      "extra": 0,
+      "flight_bias_ms": 20.48,
+      "flight_sd_ms": 3.54,
+      "height_bias_cm": 2.94,
+      "height_sd_cm": 0.69,
+      "ttt_bias_ms": -37.3,
+      "ttt_sd_ms": 4.9,
+      "landing_peak_pct_of_800": 99.9
+    },
+    {
+      "rate_hz": 100.0,
+      "detected_pct": 100.0,
+      "extra": 0,
+      "flight_bias_ms": 18.69,
+      "flight_sd_ms": 3.93,
+      "height_bias_cm": 2.68,
+      "height_sd_cm": 0.7,
+      "ttt_bias_ms": -39.5,
+      "ttt_sd_ms": 5.9,
+      "landing_peak_pct_of_800": 99.7
+    },
+    {
+      "rate_hz": 50.0,
+      "detected_pct": 100.0,
+      "extra": 0,
+      "flight_bias_ms": 14.37,
+      "flight_sd_ms": 5.52,
+      "height_bias_cm": 2.05,
+      "height_sd_cm": 0.86,
+      "ttt_bias_ms": -43.8,
+      "ttt_sd_ms": 7.5,
+      "landing_peak_pct_of_800": 98.6
+    }
+  ]
+}
