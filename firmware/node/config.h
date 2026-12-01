@@ -2,7 +2,7 @@
 // Node settings. Nothing here is secret; secrets go in secrets.h.
 #pragma once
 
-#define HS_NODE_VERSION "node-0.1.0"
+#define HS_NODE_VERSION "node-0.1.1"
 
 // Bus and sensor
 #define HS_I2C_FREQ_HZ 400000UL
