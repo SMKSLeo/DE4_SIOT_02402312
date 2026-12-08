@@ -77,5 +77,24 @@
       "ttt_sd_ms": 7.5,
       "landing_peak_pct_of_800": 98.6
     }
-  ]
+  ],
+  "dry_run": {
+    "SimDryJumps": 24,
+    "SimDryDetected": 23,
+    "SimDryFalse": 1,
+    "SimDryMissFound": "yes",
+    "SimDryFalseFound": "yes",
+    "SimDryLinksRight": 23,
+    "SimDryLinksWrong": 0,
+    "SimDryRecallLo": 78.9,
+    "SimDryRecallHi": 99.9,
+    "SimDryBias": 3.32,
+    "SimDrySD": 0.83,
+    "SimDryLoALo": 1.69,
+    "SimDryLoAHi": 4.96,
+    "SimDryLoAHalfCI": 0.63,
+    "SimDryCalBias": 0.0,
+    "SimDryCalSD": 0.84,
+    "SimDryGo": "GO"
+  }
 }

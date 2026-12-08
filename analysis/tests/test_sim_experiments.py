@@ -23,3 +23,11 @@ def test_sample_rate_rows_and_scaled_settings():
     assert rows[0]["landing_peak_pct_of_800"] == 100.0
     assert sim.config_for(100.0).takeoff_confirm == 2
     assert sim.config_for(800.0) == sim.DetectorConfig(fs_hz=800.0)
+
+
+def test_dry_run_finds_planted_miss_and_false_trigger_and_pairs_correctly():
+    values, df = sim.experiment_c(seed=20261201)
+    assert values["SimDryJumps"] == 24 and values["SimDryDetected"] == 23 and values["SimDryFalse"] == 1
+    assert values["SimDryMissFound"] == "yes" and values["SimDryFalseFound"] == "yes"
+    assert values["SimDryLinksWrong"] == 0 and values["SimDryLinksRight"] == 23
+    assert set(df["day"]) == {"day1", "day2"} and df["session"].nunique() == 4

@@ -107,3 +107,26 @@ error. Planned: re-run the detector on recorded raw windows decimated to 400, 20
   single athlete; weeks, not seasons.
 - CMJ height can be maintained by changing strategy; time to take-off is more
   sensitive (Gathercole et al. 2015; Rebelo et al. 2026), so it is recorded too.
+
+## Analysis fixed before the co-test (8 Dec 2026)
+
+Written before any co-test data were collected, so the criteria cannot be
+tuned to the result.
+
+- **R1, revised.** Every set has at least 5 of its 6 video jumps detected and at
+  most one false trigger. Recall and precision are reported with exact
+  (Clopper-Pearson) 95 % intervals. A claim of recall >= 95 % is not made: with
+  every jump detected it needs about 72 jumps before the lower bound reaches 95 %.
+- **Data.** Two sets of six jumps on each of two days (24 pairs). With 24 pairs
+  and an SD of differences near 2 cm, each limit of agreement carries a 95 %
+  interval of about +/- 1.4 cm (Bland & Altman, 1999); with 12 pairs, about
+  +/- 2 cm.
+- **Steps.** Order-preserving pairing (`honestsignal.pairing`); detection counts
+  and exact intervals; Bland-Altman bias and limits with intervals and the
+  proportional-bias slope; leave-one-day-out bias correction; go/no-go
+  (`honestsignal.agreement`, `hs-validate`).
+- **Dry run (S3).** `tools/sim_experiments.py` runs these steps on a simulated
+  two-day co-test with one planted miss and one planted false trigger. The
+  pipeline finds both and links every jump to its own video label (macros
+  `\HsSimDry...`, labelled as simulation). The dry run tests the code; its
+  agreement numbers say nothing about the node on real jumps.
