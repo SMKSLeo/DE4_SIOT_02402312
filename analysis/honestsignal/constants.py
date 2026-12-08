@@ -33,6 +33,10 @@ NODE_GO_SD_CM = 2.0
 """Go/no-go criterion (2026-11-30): SD of node-minus-video height differences."""
 
 NODE_GO_DETECTION = 5 / 6
+"""R1: every set must have at least 5 of its 6 video jumps detected by the node."""
+
+NODE_GO_MAX_FALSE_PER_SET = 1
+"""R1: at most one node trigger per set with no jump on the video."""
 """Go/no-go criterion: at least 5 of 6 jumps detected automatically."""
 
 MONITOR_START = "2026-11-29"

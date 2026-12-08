@@ -10,6 +10,10 @@ The validation logic (docs/validation.md):
   to later days (never on jumps from the same day: no leakage);
 - the random part (SD of the differences) decides what the node can detect;
 - go/no-go on 2026-11-30: >= 5 of 6 jumps detected, SD of differences <= 2 cm.
+- R1 as revised on 2026-12-08, before any co-test data: every set has >= 5 of
+  its 6 jumps detected and <= 1 false trigger; recall and precision are
+  reported with exact (Clopper & Pearson, 1934) 95 % intervals, because about
+  72 jumps, all detected, would be needed to show recall >= 95 %.
 """
 
 from __future__ import annotations
@@ -21,7 +25,7 @@ import numpy as np
 import pandas as pd
 from scipy import stats
 
-from .constants import NODE_GO_DETECTION, NODE_GO_SD_CM
+from .constants import NODE_GO_DETECTION, NODE_GO_MAX_FALSE_PER_SET, NODE_GO_SD_CM
 
 
 @dataclass
@@ -95,6 +99,69 @@ def day_split_calibration(
     return out
 
 
+def clopper_pearson(x: int, n: int, level: float = 0.95) -> tuple[float, float]:
+    """Exact binomial interval for x successes in n trials (Clopper & Pearson, 1934)."""
+    if n <= 0 or not 0 <= x <= n:
+        raise ValueError("need 0 <= x <= n and n > 0")
+    a = 1.0 - level
+    lo = 0.0 if x == 0 else float(stats.beta.ppf(a / 2, x, n - x + 1))
+    hi = 1.0 if x == n else float(stats.beta.ppf(1 - a / 2, x + 1, n - x))
+    return lo, hi
+
+
+@dataclass
+class Detection:
+    attempted: int  # jumps on the video
+    detected: int  # video jumps the node also found
+    false: int  # node triggers with no jump on the video
+    sets: int
+    min_set_share: float  # lowest share of a set's video jumps that the node found
+    max_set_false: int
+    recall: float
+    recall_ci: tuple[float, float]
+    precision: float
+    precision_ci: tuple[float, float]
+    f1: float
+
+
+def detection_summary(
+    pairs_all: pd.DataFrame, session: str = "session", node: str = "node_cm", video: str = "video_cm"
+) -> Detection:
+    """Detection counts from aligned rows.
+
+    One row per aligned entry: a pair (both values), a missed jump (video
+    only) or a false trigger (node only), with the set in ``session``.
+    """
+    has_v = pairs_all[video].notna()
+    has_n = pairs_all[node].notna()
+    attempted = int(has_v.sum())
+    detected = int((has_v & has_n).sum())
+    false = int((has_n & ~has_v).sum())
+    shares, falses = [], []
+    for _, g in pairs_all.groupby(session):
+        gv, gn = g[video].notna(), g[node].notna()
+        if gv.sum():
+            shares.append(float((gv & gn).sum() / gv.sum()))
+        falses.append(int((gn & ~gv).sum()))
+    recall = detected / attempted if attempted else 0.0
+    found = detected + false
+    precision = detected / found if found else 0.0
+    f1 = 2 * recall * precision / (recall + precision) if recall + precision else 0.0
+    return Detection(
+        attempted=attempted,
+        detected=detected,
+        false=false,
+        sets=len(falses),
+        min_set_share=min(shares) if shares else 0.0,
+        max_set_false=max(falses) if falses else 0,
+        recall=recall,
+        recall_ci=clopper_pearson(detected, attempted) if attempted else (0.0, 1.0),
+        precision=precision,
+        precision_ci=clopper_pearson(detected, found) if found else (0.0, 1.0),
+        f1=f1,
+    )
+
+
 @dataclass
 class GoNoGo:
     go: bool
@@ -115,13 +182,27 @@ def go_no_go(
     day: str = "day",
     sd_limit: float = NODE_GO_SD_CM,
     detection_limit: float = NODE_GO_DETECTION,
+    detection: Detection | None = None,
+    max_false_per_set: int = NODE_GO_MAX_FALSE_PER_SET,
 ) -> GoNoGo:
-    """Apply the 2026-11-30 criteria. Bias is reported, never a failure reason."""
+    """Apply the go/no-go criteria. Bias is reported, never a failure reason.
+
+    With ``detection`` (per-set counts), R1 is checked set by set, as revised
+    on 2026-12-08; without it, the overall detection rate is used.
+    """
     reasons = []
     rate = detected / attempted if attempted else 0.0
+    if detection is not None:
+        if detection.min_set_share < detection_limit - 1e-9:
+            reasons.append(
+                f"a set had only {detection.min_set_share:.0%} of its jumps detected "
+                f"(< {detection_limit:.0%})"
+            )
+        if detection.max_set_false > max_false_per_set:
+            reasons.append(f"a set had {detection.max_set_false} false triggers (> {max_false_per_set})")
     ba = bland_altman(pairs[node].to_numpy(), pairs[video].to_numpy())
     n_days = int(pairs[day].nunique())
-    if rate < detection_limit:
+    if detection is None and rate < detection_limit:
         reasons.append(f"detected {detected}/{attempted} jumps (< {detection_limit:.0%})")
     if ba.sd > sd_limit:
         reasons.append(f"SD of differences {ba.sd:.2f} cm > {sd_limit:.1f} cm")

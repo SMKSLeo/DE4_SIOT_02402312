@@ -18,6 +18,17 @@ B. Sample rate. The same jumps simulated at 800, 400, 200, 100 and 50 Hz, with
    the detector's sample counts scaled to the rate. Reported: how flight-time
    and height errors grow as the rate falls (why the node samples at 800 Hz).
 
+C. (S3) Dry run of the co-test analysis, fixed before any co-test data exist.
+   A simulated two-day co-test (2 sets x 6 jumps a day, as in docs/protocol.md)
+   goes through the same code as the real data: order-preserving pairing
+   (honestsignal.pairing), detection with exact intervals, Bland-Altman with
+   confidence intervals, leave-one-day-out calibration and go/no-go
+   (honestsignal.agreement). One node miss and one false trigger are planted,
+   and the video labels carry a one-frame labelling slip on about 40 % of
+   frames (an assumption). Reported: whether the pipeline finds the planted
+   errors and pairs every jump with its own video label. This tests the code,
+   not the node: its agreement numbers say nothing about real jumps.
+
 Everything written is labelled as simulation:
 
 - report/generated/sim_numbers.tex   macros \\HsSim... for the report
@@ -41,7 +52,16 @@ import numpy as np
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO / "analysis"))
 
+import pandas as pd  # noqa: E402
+
+from honestsignal.agreement import (  # noqa: E402
+    bland_altman,
+    day_split_calibration,
+    detection_summary,
+    go_no_go,
+)
 from honestsignal.constants import ODR_NOMINAL_HZ, VIDEO_FPS, G  # noqa: E402
+from honestsignal.pairing import align  # noqa: E402
 from honestsignal.detector import DetectorConfig, detect  # noqa: E402
 from honestsignal.simulate import JumpSpec, SimConfig, simulate_set  # noqa: E402
 
@@ -195,12 +215,119 @@ def experiment_b(specs: list[JumpSpec], seed: int) -> list[dict]:
     return out
 
 
+DRY_DAYS, DRY_SETS = 2, 2
+DRY_MISS = (0, 1, 3)  # day 1, set 2, 4th jump: the node misses it
+DRY_FALSE = (1, 0, 2)  # day 2, set 1: a spurious node trigger after the 3rd jump
+DRY_FALSE_FLIGHT_MS = 300.0  # a short hop: inside the detector's plausible range
+
+
+def experiment_c(seed: int) -> tuple[dict, pd.DataFrame]:
+    """S3: the co-test analysis run end to end on a simulated two-day co-test."""
+    rng = np.random.default_rng(seed + 7)
+    n = DRY_DAYS * DRY_SETS * SET_SIZE
+    specs = jump_specs(n, seed + 101)
+    rows = []
+    true_links = wrong_links = 0
+    for d in range(DRY_DAYS):
+        for s in range(DRY_SETS):
+            k = (d * DRY_SETS + s) * SET_SIZE
+            sim = simulate_set(
+                specs[k : k + SET_SIZE], SimConfig(fs_hz=NODE_RATE_HZ, seed=seed + 1000 * d + 10 * s)
+            )
+            found = detect(sim.frames, DetectorConfig(fs_hz=ODR_NOMINAL_HZ)).jumps
+            for j in found:
+                j.recompute(NODE_RATE_HZ)
+            # node jumps as (idx, flight ms), each tagged with the true jump it belongs to
+            truth_of = {}
+            node = []
+            for i, j in enumerate(found):
+                mid = (j.takeoff_sample + j.landing_sample) / 2 / NODE_RATE_HZ
+                t = next((q for q, tr in enumerate(sim.truth) if tr.takeoff_s < mid < tr.landing_s), None)
+                truth_of[i] = t
+                node.append((i, 1000 * j.flight_s))
+            if (d, s) == DRY_MISS[:2]:
+                node = [(i, f) for i, f in node if truth_of[i] != DRY_MISS[2]]
+            if (d, s) == DRY_FALSE[:2]:
+                after = next(pos for pos, (i, _) in enumerate(node) if truth_of[i] == DRY_FALSE[2])
+                node.insert(after + 1, (99, DRY_FALSE_FLIGHT_MS))
+                truth_of[99] = None
+            # video labels: first frame after take-off and after landing, with a one-frame slip
+            video = []
+            for tr in sim.truth:
+                slip = rng.choice([-1, 0, 0, 0, 0, 1], size=2)
+                v_to = math.ceil(tr.takeoff_s * VIDEO_FPS) + int(slip[0])
+                v_ld = math.ceil(tr.landing_s * VIDEO_FPS) + int(slip[1])
+                video.append(1000 * (v_ld - v_to) / VIDEO_FPS)
+            pairs, _ = align(video, node)
+            for p in pairs:
+                if p.video is not None and p.node is not None:
+                    if truth_of.get(p.node) == p.video - 1:
+                        true_links += 1
+                    else:
+                        wrong_links += 1
+                rows.append(
+                    {
+                        "day": f"day{d + 1}",
+                        "session": f"d{d + 1}s{s + 1}",
+                        "jump": p.video,
+                        "node_flight_ms": p.node_ms,
+                        "video_flight_ms": p.video_ms,
+                        "node_cm": float(height_cm(np.array(p.node_ms))) if p.node_ms is not None else np.nan,
+                        "video_cm": float(height_cm(np.array(p.video_ms)))
+                        if p.video_ms is not None
+                        else np.nan,
+                    }
+                )
+    df = pd.DataFrame(rows)
+    det = detection_summary(df)
+    paired = df.dropna(subset=["node_cm", "video_cm"])
+    ba = bland_altman(paired["node_cm"].to_numpy(), paired["video_cm"].to_numpy())
+    cal = day_split_calibration(paired)
+    bc = bland_altman(cal["node_corrected"].to_numpy(), cal["video_cm"].to_numpy())
+    decision = go_no_go(paired, det.detected, det.attempted, detection=det)
+    planted_miss_found = bool(
+        (
+            (df["session"] == f"d{DRY_MISS[0] + 1}s{DRY_MISS[1] + 1}")
+            & (df["jump"] == DRY_MISS[2] + 1)
+            & df["node_cm"].isna()
+        ).any()
+    )
+    planted_false_found = bool(
+        (
+            (df["session"] == f"d{DRY_FALSE[0] + 1}s{DRY_FALSE[1] + 1}")
+            & df["video_cm"].isna()
+            & (df["node_flight_ms"] == DRY_FALSE_FLIGHT_MS)
+        ).any()
+    )
+    values = {
+        "SimDryJumps": det.attempted,
+        "SimDryDetected": det.detected,
+        "SimDryFalse": det.false,
+        "SimDryMissFound": "yes" if planted_miss_found else "no",
+        "SimDryFalseFound": "yes" if planted_false_found else "no",
+        "SimDryLinksRight": true_links,
+        "SimDryLinksWrong": wrong_links,
+        "SimDryRecallLo": round(100 * det.recall_ci[0], 1),
+        "SimDryRecallHi": round(100 * det.recall_ci[1], 1),
+        "SimDryBias": round(ba.bias, 2),
+        "SimDrySD": round(ba.sd, 2),
+        "SimDryLoALo": round(ba.loa_low, 2),
+        "SimDryLoAHi": round(ba.loa_high, 2),
+        "SimDryLoAHalfCI": round(ba.loa_high_ci[1] - ba.loa_high, 2),
+        "SimDryCalBias": round(bc.bias, 2),
+        "SimDryCalSD": round(bc.sd, 2),
+        "SimDryGo": "GO" if decision.go else "NO-GO",
+    }
+    return values, df
+
+
 NAMES = {800.0: "Eight", 400.0: "Four", 200.0: "Two", 100.0: "One", 50.0: "Fifty"}
 
 
-def write(values: dict, rates: list[dict]) -> None:
+def write(values: dict, rates: list[dict], dry: dict | None = None) -> None:
     GENERATED.mkdir(parents=True, exist_ok=True)
     macros = dict(values)
+    macros.update(dry or {})
     for row in rates:
         tag = NAMES[row["rate_hz"]]
         macros[f"SimRate{tag}SD"] = row["height_sd_cm"] if row["height_sd_cm"] is not None else "--"
@@ -212,7 +339,15 @@ def write(values: dict, rates: list[dict]) -> None:
         lines.append(f"\\newcommand{{\\Hs{k}}}{{{v}}}")
     (GENERATED / "sim_numbers.tex").write_text("\n".join(lines) + "\n", encoding="utf-8")
     (GENERATED / "sim_numbers.json").write_text(
-        json.dumps({"simulation": True, "detector_at_node_settings": values, "sample_rate": rates}, indent=2)
+        json.dumps(
+            {
+                "simulation": True,
+                "detector_at_node_settings": values,
+                "sample_rate": rates,
+                "dry_run": dry or {},
+            },
+            indent=2,
+        )
         + "\n",
         encoding="utf-8",
     )
@@ -262,14 +397,18 @@ def main(argv: list[str] | None = None) -> int:
 
     a = experiment_a(specs, args.seed)
     b = experiment_b(specs, args.seed)
+    c, _ = experiment_c(args.seed)
     print("SIMULATION, detector at the node's settings (805.2 Hz real, 800 Hz nominal):")
     for k, v in a.items():
         print(f"  {k} = {v}")
     print("SIMULATION, sample rate:")
     for row in b:
         print("  " + "  ".join(f"{k}={v}" for k, v in row.items()))
+    print("SIMULATION, S3 dry run of the co-test analysis (tests the code, not the node):")
+    for k, v in c.items():
+        print(f"  {k} = {v}")
     if not args.no_write:
-        write(a, b)
+        write(a, b, c)
         print(f"wrote {(GENERATED / 'sim_numbers.tex').relative_to(REPO)}")
         p = figure(b)
         if p:

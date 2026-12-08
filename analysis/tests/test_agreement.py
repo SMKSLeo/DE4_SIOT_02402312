@@ -39,3 +39,43 @@ def test_go_no_go_uses_sd_not_bias():
     res = go_no_go(noisy, detected=12, attempted=12)
     assert not res.go and any("SD" in r for r in res.reasons)
     assert not go_no_go(big_bias, detected=9, attempted=12).go
+
+
+def test_clopper_pearson_matches_known_bounds():
+    from honestsignal.agreement import clopper_pearson
+
+    lo, hi = clopper_pearson(12, 12)
+    assert lo == pytest.approx(0.025 ** (1 / 12), abs=1e-6) and hi == 1.0
+    lo, hi = clopper_pearson(23, 24)
+    assert lo == pytest.approx(0.789, abs=0.001) and hi == pytest.approx(0.9989, abs=0.001)
+    assert clopper_pearson(0, 10)[0] == 0.0
+
+
+def test_detection_summary_counts_misses_and_false_triggers_per_set():
+    from honestsignal.agreement import detection_summary
+
+    nan = np.nan
+    rows = pd.DataFrame(
+        {
+            "session": ["a"] * 7 + ["b"] * 6,
+            "node_cm": [50, 51, nan, 49, 52, 50, 30] + [50] * 6,
+            "video_cm": [50, 51, 48, 49, 52, 50, nan] + [50] * 6,
+        }
+    )
+    d = detection_summary(rows)
+    assert (d.attempted, d.detected, d.false, d.sets) == (12, 11, 1, 2)
+    assert d.min_set_share == pytest.approx(5 / 6) and d.max_set_false == 1
+    assert d.recall_ci[0] < d.recall < d.recall_ci[1] <= 1.0
+
+
+def test_go_no_go_checks_r1_set_by_set():
+    from honestsignal.agreement import Detection
+
+    p = _pairs(bias=0.5, sd=1.0, days=2, per_day=6)
+    ok = Detection(12, 11, 1, 2, 5 / 6, 1, 11 / 12, (0.6, 1.0), 11 / 12, (0.6, 1.0), 0.92)
+    assert go_no_go(p, 11, 12, detection=ok).go
+    weak_set = Detection(12, 10, 0, 2, 4 / 6, 0, 10 / 12, (0.5, 1.0), 1.0, (0.7, 1.0), 0.9)
+    res = go_no_go(p, 10, 12, detection=weak_set)
+    assert not res.go and any("set had only" in r for r in res.reasons)
+    noisy_set = Detection(12, 12, 2, 2, 1.0, 2, 1.0, (0.7, 1.0), 12 / 14, (0.6, 1.0), 0.92)
+    assert not go_no_go(p, 12, 12, detection=noisy_set).go
