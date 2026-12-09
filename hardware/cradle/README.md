@@ -1,5 +1,9 @@
 # Cradle v2: holding the node on the belt
 
+**Status: concept, not built.** The node is now held by a magnetic clamp through the
+belt instead (`docs/protocol.md`, section 2). This folder records the alternative that
+was designed and set aside.
+
 Version 1 held the node with a hook-and-loop pad on the outside of an elastic belt
 (`docs/protocol.md`, section 2). The pad lets the node rock on the fabric, so the node
 measures the movement of the pad as well as the movement of the pelvis. Version 2 is a
