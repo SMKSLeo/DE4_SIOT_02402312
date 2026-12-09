@@ -1,7 +1,7 @@
 # HonestSignal
 
 A hip-worn jump sensor and a small data pipeline that help my coach tell a real change
-in my readiness from ordinary day-to-day noise.
+in my fatigue from ordinary day-to-day noise.
 
 Coursework for **DESE71003 Sensing and Internet of Things**, MEng Design Engineering,
 Imperial College London, by Ziheng (Leo) Liu.
@@ -12,58 +12,48 @@ Imperial College London, by Ziheng (Leo) Liu.
 
 ## Why
 
-I play basketball, and my coach adjusts every session: progress, maintain, adjust or
-deload. Before training I do six countermovement jumps (CMJ); the coach also gets my
-morning check-in, my training log and my WHOOP data. The difficulty is that one number
-on its own says little. My jump height varies by about 1.7 cm from one jump to the
-next, so a 1 cm drop is within that noise, while a 3 cm drop after an easy week is worth
-a question.
+I train for athletic performance: speed, jumping, and above all vertical jump. Managing
+fatigue is part of that training rather than something added on top of it, because the
+load has to be high enough to drive adaptation without wearing me down for the sessions
+that follow. Two simple ways to put a number on fatigue are a countermovement jump (CMJ)
+before training and a short wellness questionnaire every morning. My coach reads both,
+with my training log and WHOOP data, when deciding whether the next session should
+progress, maintain, adjust or deload.
 
-HonestSignal measures the jumps with an IMU node on a belt over my hip, brings them
-together with the other data, and compares each change with my own measured noise and
-with what the training plan would lead you to expect. The coach still makes the call;
-the system shows which changes are worth a look.
+The difficulty is that one number on its own says little. My jump height varies by
+about 1.7 cm from one jump to the next, so a 1 cm drop sits inside that noise, while a
+3 cm drop after an easy week is worth a question. HonestSignal measures the jumps with
+an IMU node on a belt over my hip, brings them together with the other data, and
+compares each change with my own measured noise and with what the training plan would
+lead you to expect. The coach still makes the call; the system shows which changes are
+worth a look.
 
 ## System
 
-```mermaid
-flowchart LR
-  subgraph SENSE["1 · Sensing, on the body"]
-    N["Hip node<br/>M5StickS3, BMI270 IMU, 805 Hz<br/>detects each CMJ on the device"]
-    W["WHOOP strap"]
-    F["Morning check-in<br/>and training log"]
-    V["120 fps video<br/>validation only"]
-  end
-  subgraph MOVE["2 · Transport"]
-    T1["Phone hotspot, HTTPS<br/>device token, store and forward"]
-    T2["WHOOP cloud<br/>signed webhook + daily pull"]
-    T3["HTTPS form"]
-    T4["My Jump Lab<br/>frames labelled by hand"]
-  end
-  subgraph STORE["3 · Storage, Supabase"]
-    E["Edge Functions<br/>check the token and the data,<br/>store each set once"]
-    B["Private bucket<br/>raw IMU signal of every set"]
-    DB["Postgres, row-level security<br/>sets, jumps, WHOOP,<br/>check-ins, decisions"]
-    P["Public view<br/>daily mean height only"]
-  end
-  subgraph DECIDE["4 · Analysis and decision"]
-    A["Python analysis<br/>personal baselines,<br/>noise bands, fusion"]
-    D["Dashboard<br/>today, jumps, data quality"]
-    C["Coach decides<br/>progress, maintain,<br/>adjust or deload"]
-  end
-  N --> T1 --> E --> B
-  E --> DB
-  W --> T2 --> DB
-  F --> T3 --> DB
-  V -.-> T4 -.-> DB
-  DB --> A --> D --> C
-  DB --> P
-  C -. sets the next session .-> SENSE
-```
+<p align="center">
+  <img src="docs/img/architecture.png" alt="HonestSignal architecture: sensing, transport, storage and API, analysis and decision" width="900">
+</p>
 
-The node and WHOOP are read automatically; the forms are filled in by hand; video is used
-only to check the node. More on the design in [`docs/architecture.md`](docs/architecture.md)
-and the reasons behind each choice in [`docs/decisions/`](docs/decisions/).
+The same diagram as Fig. 1 of the report. Two sources arrive without anyone typing
+anything: the hip node (blue) detects each jump itself and keeps the set in flash until
+the server confirms it, and WHOOP data come in by signed webhook, with a daily pull as a
+fallback. The forms are filled in by hand. Video (orange, dashed) is used only to check
+the node. More on the design in [`docs/architecture.md`](docs/architecture.md), and the
+reasons behind each choice in [`docs/decisions/`](docs/decisions/).
+
+## Hardware
+
+<p align="center">
+  <img src="docs/img/node_on_belt.jpg" alt="The node held to the elastic belt by a magnetic clamp" height="300">
+  &nbsp;
+  <img src="docs/img/node_worn.jpg" alt="The node worn on the belt over the right iliac crest" height="300">
+</p>
+
+An M5StickS3 (ESP32-S3 with a BMI270 IMU, a screen, a speaker and buttons) held to an
+elastic belt by the magnetic phone clamp from a DJI gimbal, worn over the right iliac
+crest. The clamp sits behind the belt with its jaws over both edges, and the node's own
+back magnet holds it through the belt, so it can be lifted off to read a set and put back.
+The parts cost about £40.
 
 ## What is in the repository
 
