@@ -15,10 +15,10 @@ hotspot and NTP; HTTPS upload; endurance ≥ 30 min. Keep the summary photo and 
 
 | Item | Rule |
 | --- | --- |
-| Position | Over the sacrum, between the dimples of the lower back, at the lower edge of the waistband (close to the centre of mass; Rantalainen et al. 2020 used a waist IMU) |
-| Orientation | Screen facing out, USB port down, every time |
-| Fixing | Hook-and-loop pad on the outside of an elastic belt, tight enough not to slide when jumping. A node loose in a pocket adds false peaks. |
-| Marking | Mark the belt hole and the pad position; use the same each time |
+| Position | Front of the waist, beside the navel, on the outer face of the belt, where the athlete can reach KEY1 and lift the node off to read the set. Of the trunk sites compared with a force plate, the sacrum estimated ground reaction force best (Kerns et al. 2023); the front was chosen for use and is tested against video. |
+| Orientation | Screen facing out, KEY1 end up, every time |
+| Fixing | Magnetic. The phone clamp of a DJI gimbal sits behind the belt with its jaws hooked over both edges; the node's back magnet holds it to the clamp through the belt. Belt loops either side stop it sliding. Changed on 9 Dec 2026 from a hook-and-loop pad on the belt, which let the node rock on the fabric. |
+| Marking | Mark the belt position at the navel and the belt tension; use the same each time |
 | Calibration | 3 s still after KEY1 (automatic). The session stores the gravity vector in sensor axes, so a change in how the node was worn shows up in the data. |
 
 ## 3. Test session (CMJ, before training)
