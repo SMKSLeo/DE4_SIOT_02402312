@@ -7,7 +7,11 @@ the two can be cross-checked on the same raw data
 windows, or to tune thresholds offline before changing the firmware.
 
 Signal: |a|, the magnitude of the accelerometer's specific force in g, which
-is independent of how the node sits on the belt.
+is independent of how the node sits on the belt, finds each jump. Since v2
+(9 Dec 2026) the take-off and landing are then refined on the vertical
+component (:func:`refine_vertical`): against 120 fps video the node rocked on
+the belt for ~0.15 s after take-off and before landing, which kept |a| above
+the threshold and made v1 read flight time ~0.2 s short.
 
     quiet stance  |a| ~ 1 g with a small SD -> baseline for this jump
     onset         |a| leaves the baseline by max(0.05 g, 5 SD) for 15 ms
@@ -24,7 +28,7 @@ from enum import IntFlag
 
 import numpy as np
 
-from .constants import ACC_LSB_PER_G, G
+from .constants import ACC_LSB_PER_G, GYR_LSB_PER_DPS, G
 
 F32 = np.float32
 
@@ -70,6 +74,10 @@ class DetectorConfig:
     impact_min_g: float = 2.00
     impact_window_s: float = 0.15
     refractory_s: float = 0.50
+    # v2 (9 Dec 2026): refine take-off and landing on the vertical component.
+    refine_vertical: bool = True
+    refine_tail_s: float = 0.30  # wait this long after the |a| landing for the impact
+    flight_offset_s: float = 0.028  # constant offset against 120 fps video (6-jump dev set, 9 Dec)
 
 
 def height_from_flight_cm(flight_s: float) -> float:
@@ -95,10 +103,12 @@ class Jump:
     height_cm: float = 0.0
     ttt_s: float = 0.0
     rsi_mod: float = 0.0
+    flight_offset_s: float = 0.0  # subtracted from the event interval (0 when not refined)
+    refined: bool = False  # events refined on the vertical component (v2)
 
     def recompute(self, fs_hz: float) -> None:
         fs = float(F32(fs_hz))
-        self.flight_s = float(F32((self.landing_sample - self.takeoff_sample) / fs))
+        self.flight_s = float(F32((self.landing_sample - self.takeoff_sample) / fs - self.flight_offset_s))
         self.height_cm = height_from_flight_cm(self.flight_s)
         if self.onset_sample >= 0:
             self.ttt_s = float(F32((self.takeoff_sample - self.onset_sample) / fs))
@@ -126,6 +136,8 @@ class CmjDetector:
     # -- state -----------------------------------------------------------------
     def reset(self) -> None:
         self.ring = np.ones(self.RING, dtype=np.float32)
+        self.raw = np.zeros((self.RING, 6), dtype=np.int16)
+        self.raw_ok = True  # False once a sample arrives without its raw frame
         self.n = 0
         self.state = "ground"
         self.prev = F32(1.0)
@@ -155,13 +167,19 @@ class CmjDetector:
         m = np.sqrt(ax * ax + ay * ay + az * az, dtype=np.float32)
         clip_acc = any(v >= CLIP_RAW or v <= -CLIP_RAW for v in frame[3:6])
         clip_gyr = any(v >= CLIP_RAW or v <= -CLIP_RAW for v in frame[0:3])
-        return self.push_magnitude(m, clip_acc, clip_gyr)
+        return self.push_magnitude(m, clip_acc, clip_gyr, raw=frame)
 
-    def push_magnitude(self, m, clipped_acc: bool = False, clipped_gyr: bool = False) -> Jump | None:
+    def push_magnitude(
+        self, m, clipped_acc: bool = False, clipped_gyr: bool = False, raw=None
+    ) -> Jump | None:
         c = self.cfg
         m = F32(m)
         n = self.n
         self.ring[n % self.RING] = m
+        if raw is None:
+            self.raw_ok = False
+        else:
+            self.raw[n % self.RING] = np.asarray(raw, dtype=np.int16)
         if clipped_acc:
             self.last_clip_acc = n
         if clipped_gyr:
@@ -207,7 +225,10 @@ class CmjDetector:
                     else:
                         self.landing = self.cross_up
                         self.impact_peak = m
-                        self.impact_end = n + int(F32(c.impact_window_s) * fs)
+                        wait = c.impact_window_s
+                        if c.refine_vertical and self.raw_ok and c.refine_tail_s > wait:
+                            wait = c.refine_tail_s
+                        self.impact_end = n + int(F32(wait) * fs)
                         self.state = "impact"
             else:
                 self.above = 0
@@ -269,6 +290,7 @@ class CmjDetector:
 
         quiet_found = False
         quiet_start = search_start
+        base_start = -1
         mu, sd = 1.0, 0.02
         if i_to > search_start + w:
             # Scan windows ending at e = i_to, i_to-1, ... (same order as the C++).
@@ -277,6 +299,7 @@ class CmjDetector:
                 mean, sdev = self._window_stats(e, w)
                 if sdev < float(F32(c.quiet_sd_max_g)) and abs(F32(mean - 1.0)) < F32(c.quiet_mean_tol_g):
                     quiet_found, quiet_start, mu, sd = True, e - w, mean, sdev
+                    base_start = e - w
                     break
                 if e - w <= search_start:
                     break
@@ -294,6 +317,7 @@ class CmjDetector:
                 if sd2 < float(F32(c.quiet_sd_max_g)) and abs(F32(mean2 - 1.0)) < F32(c.quiet_mean_tol_g):
                     mu, sd = mean2, sd2
                     quiet_mean, quiet_sd = mu, sd
+                    base_start = end2 - w
                     onset = self._find_onset(end2 - w, i_to, mu, sd)
         if quiet_found and abs(F32(mu - 1.0)) > F32(0.05):
             flags |= JumpFlag.GRAVITY_ODD
@@ -318,10 +342,31 @@ class CmjDetector:
         if self.last_clip_gyr >= clip_from:
             flags |= JumpFlag.CLIP_GYR
 
+        takeoff, landing, offset, refined = self.takeoff, self.landing, 0.0, False
+        if c.refine_vertical and self.raw_ok and quiet_found and onset_sample >= 0 and base_start >= oldest:
+            idx = np.arange(base_start, self.n + 1)
+            r = refine_vertical(
+                self.raw[idx % self.RING],
+                w,
+                int(onset_sample) - base_start,
+                i_to - base_start,
+                int(self.landing) - base_start,
+                int(F32(c.refine_tail_s) * fs),
+                float(c.flight_threshold_g),
+                float(fs),
+            )
+            if r.impact_g < c.impact_min_g:
+                flags |= JumpFlag.NO_IMPACT
+            if r.takeoff is None or r.landing is None or r.landing <= r.takeoff:
+                flags |= JumpFlag.FLIGHT_RANGE
+            else:
+                takeoff, landing = base_start + r.takeoff, base_start + r.landing
+                offset, refined = float(c.flight_offset_s), True
+
         jump = Jump(
             index=self.jump_count + 1,
-            takeoff_sample=self.takeoff,
-            landing_sample=self.landing,
+            takeoff_sample=takeoff,
+            landing_sample=landing,
             onset_sample=onset_sample,
             propulsion_peak_g=peak,
             unweight_min_g=trough,
@@ -330,6 +375,8 @@ class CmjDetector:
             quiet_sd_g=float(F32(quiet_sd)),
             flags=0,
             confidence=0.0,
+            flight_offset_s=offset,
+            refined=refined,
         )
         jump.recompute(c.fs_hz)
         if jump.flight_s < 0.25 or jump.flight_s > 0.95:
@@ -350,6 +397,80 @@ class CmjDetector:
 
 
 @dataclass
+class Refinement:
+    takeoff: float | None  # window samples, interpolated
+    landing: float | None
+    impact_g: float  # peak vertical specific force after the |a| landing
+
+
+def refine_vertical(
+    frames: np.ndarray, w: int, onset: int, i_to: int, i_ld: int, tail: int, thr: float, fs: float
+) -> Refinement:
+    """Take-off and landing on the vertical component of specific force (v2).
+
+    frames: raw frames from the start of the quiet-stance window (index 0) to
+    the current sample. The first ``w`` samples give the gravity direction; the
+    gyroscope then tracks the node's attitude, so rocking of the node on the
+    belt, which is mostly not vertical, drops out. Take-off is the first
+    crossing below ``thr`` after the propulsion peak (the largest vertical value
+    between onset and the |a| take-off); landing is the last crossing above
+    ``thr`` before the impact peak (the largest vertical value within ``tail``
+    samples of the |a| landing). Mirrors CmjDetector::refineVertical in C++.
+    """
+    acc = frames[:, 3:6].astype(np.float64) / ACC_LSB_PER_G
+    gyr = np.radians(frames[:, 0:3].astype(np.float64) / GYR_LSB_PER_DPS) / fs
+    g0 = acc[:w].mean(axis=0)
+    g_norm = float(np.linalg.norm(g0))
+    u = g0 / g_norm
+    c = u[2]
+    if c < -0.999999:
+        q = np.array([0.0, 1.0, 0.0, 0.0])
+    else:
+        q = np.array([1.0 + c, u[1], -u[0], 0.0])  # shortest arc u -> +Z
+        q /= np.linalg.norm(q)
+    peak, peak_k = -1e9, -1
+    tk = None
+    last_up = None
+    ld = None
+    imp, prev = -1e9, None
+    end = min(len(frames) - 1, i_ld + tail)
+    for k in range(0, end + 1):
+        qw, qx, qy, qz = q
+        a = acc[k]
+        fz = (
+            2 * (qx * qz - qy * qw) * a[0]
+            + 2 * (qy * qz + qx * qw) * a[1]
+            + (1 - 2 * (qx * qx + qy * qy)) * a[2]
+        ) / g_norm
+        if k >= onset:
+            if k <= i_to and fz > peak:
+                peak, peak_k, tk, last_up = fz, k, None, None
+            elif prev is not None and k > peak_k >= 0:
+                if tk is None and prev >= thr > fz:
+                    tk = (k - 1) + (prev - thr) / (prev - fz)
+                elif tk is not None and prev < thr <= fz:
+                    last_up = (k - 1) + (thr - prev) / (fz - prev)
+            if k >= i_ld and fz > imp:
+                imp, ld = fz, last_up
+        prev = fz
+        wx, wy, wz = gyr[k]
+        ang = np.sqrt(wx * wx + wy * wy + wz * wz)
+        if ang > 0:
+            s_ = np.sin(ang / 2) / ang
+            dq = (np.cos(ang / 2), wx * s_, wy * s_, wz * s_)
+            q = np.array(
+                [
+                    qw * dq[0] - qx * dq[1] - qy * dq[2] - qz * dq[3],
+                    qw * dq[1] + qx * dq[0] + qy * dq[3] - qz * dq[2],
+                    qw * dq[2] - qx * dq[3] + qy * dq[0] + qz * dq[1],
+                    qw * dq[3] + qx * dq[2] - qy * dq[1] + qz * dq[0],
+                ]
+            )
+            q /= np.linalg.norm(q)
+    return Refinement(takeoff=tk, landing=ld, impact_g=float(imp))
+
+
+@dataclass
 class DetectionResult:
     jumps: list[Jump] = field(default_factory=list)
     samples: int = 0
@@ -365,5 +486,5 @@ def detect(frames: np.ndarray, cfg: DetectorConfig | None = None) -> DetectionRe
     clip_acc = (np.abs(frames[:, 3:6].astype(np.int32)) >= CLIP_RAW).any(axis=1)
     clip_gyr = (np.abs(frames[:, 0:3].astype(np.int32)) >= CLIP_RAW).any(axis=1)
     for i in range(len(mag)):
-        det.push_magnitude(mag[i], bool(clip_acc[i]), bool(clip_gyr[i]))
+        det.push_magnitude(mag[i], bool(clip_acc[i]), bool(clip_gyr[i]), raw=frames[i])
     return DetectionResult(jumps=det.jumps, samples=det.n, rejected=det.rejected)

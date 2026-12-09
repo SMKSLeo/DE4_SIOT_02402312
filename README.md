@@ -61,7 +61,7 @@ The parts cost about £40.
 | --- | --- | --- |
 | [`firmware/selftest/`](firmware/selftest/) | Bring-up sketch for a new node: eight pass/fail checks (IMU set-up, gravity, six faces, sample rate, clipping, Wi-Fi and NTP, HTTPS upload, battery) | compiled for `m5stack:esp32:m5stack_sticks3` in CI |
 | [`firmware/node/`](firmware/node/) | The node itself: 800 Hz FIFO capture, jump detection as the data arrive, measured sample rate, raw capture in PSRAM, a queue in flash, upload over verified TLS | compiled in CI; worn against video on 9 Dec 2026 (results in the report) |
-| [`firmware/node/src/hs_core/`](firmware/node/src/hs_core/) | Portable C++ core: BMI270 register map, detector, HSR1 raw format, JSON writer | 19 unit tests on the host (`-Werror -Wconversion`) |
+| [`firmware/node/src/hs_core/`](firmware/node/src/hs_core/) | Portable C++ core: BMI270 register map, detector, HSR1 raw format, JSON writer | 21 unit tests on the host (`-Werror -Wconversion`) |
 | [`server/supabase/`](server/supabase/) | Database schema with constraints and row-level security; Edge Functions for the node and WHOOP | Deno type-check and tests; migrations and a smoke test on PostgreSQL |
 | [`analysis/`](analysis/) | The `honestsignal` Python package: reference detector, jump phases, simulator, reliability, Bland–Altman, node–video pairing, baselines, fusion, de-identification | 85 pytest tests, including a check that the C++ and Python detectors agree |
 | [`dashboard/`](dashboard/) | Streamlit app for the coach and the athlete, with a demo mode on synthetic data | rendered headless in CI |

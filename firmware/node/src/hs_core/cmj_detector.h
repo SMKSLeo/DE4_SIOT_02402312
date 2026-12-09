@@ -10,14 +10,18 @@
 //   take-off      |a| falls below 0.35 g and stays there (free fall)
 //   landing       |a| rises above 0.35 g again, followed by an impact peak
 //
-// Flight time = landing - take-off, with both threshold crossings linearly
-// interpolated between samples. Jump height = g t^2 / 8 (flight-time method,
-// the same model My Jump Lab uses), with g = 9.81 m/s^2.
+// v2 (9 Dec 2026). The |a| events find the jump, but on the belt the node
+// rocks for ~0.15 s after take-off and before landing, which keeps |a| above
+// the threshold: v1 read flight time ~0.2 s short against video. When raw
+// frames are available, take-off and landing are therefore refined on the
+// vertical component of specific force (gravity direction from the quiet
+// stance, attitude tracked with the gyroscope):
+//   take-off      first crossing below 0.35 g after the propulsion peak
+//   landing       last crossing above 0.35 g before the impact peak
 //
-// The threshold crossings sit slightly before true take-off and slightly
-// after true landing, so flight time carries a small positive bias. The bias
-// is estimated against 240 fps video and corrected downstream
-// (docs/validation.md); what the detector must deliver is a stable error.
+// Flight time = landing - take-off (crossings interpolated between samples),
+// minus a constant offset measured against 120 fps video. Jump height =
+// g t^2 / 8 (flight-time method, as My Jump Lab), with g = 9.81 m/s^2.
 //
 // The same algorithm is implemented in Python (analysis/honestsignal/detector.py)
 // and the two are cross-checked in CI on synthetic jumps.
@@ -50,6 +54,14 @@ struct DetectorConfig {
   float impactMinG;           // landing peak below this is flagged
   float impactWindowS;        // window after landing searched for the impact peak
   float refractoryS;          // after a landing, ignore new take-offs for this long
+  // v2 (9 Dec 2026): refine take-off and landing on the vertical component of
+  // specific force. Co-test against video showed the node rocking on the belt
+  // for ~0.15 s after take-off and before landing; the rocking is mostly not
+  // vertical, so it keeps |a| above the threshold but drops out of the
+  // gravity-aligned component (attitude tracked with the gyroscope).
+  bool refineVertical;        // needs raw frames (push(), not pushMagnitude())
+  float refineTailS;          // wait this long after the |a| landing for the impact peak
+  float flightOffsetS;        // constant offset against 120 fps video, subtracted when refined
 
   DetectorConfig()
       : fsHz(800.0f),
@@ -70,7 +82,10 @@ struct DetectorConfig {
         propulsionMinG(1.30f),
         impactMinG(2.00f),
         impactWindowS(0.15f),
-        refractoryS(0.50f) {}
+        refractoryS(0.50f),
+        refineVertical(true),
+        refineTailS(0.30f),
+        flightOffsetS(0.028f) {}
 };
 
 // Quality flags (bit mask). Critical flags make the on-screen height show "?".
@@ -109,6 +124,8 @@ struct JumpResult {
   float quietSdG;
   uint16_t flags;
   float confidence;          // share of quality checks passed, 0..1
+  float flightOffsetS;       // subtracted from the event interval (0 when not refined)
+  bool refined;              // events refined on the vertical component (v2)
 
   void recompute(float fsHz);
   bool critical() const { return (flags & kCriticalFlags) != 0; }
@@ -144,11 +161,17 @@ class CmjDetector {
 
  private:
   float at(uint32_t sampleIndex) const { return ring_[sampleIndex % kRingSize]; }
+  bool step(float m, bool clippedAcc, bool clippedGyr, const int16_t* raw);
   bool finalise();
   int64_t findOnset(uint32_t from, uint32_t to, double mu, double sd) const;
+  // Returns false when no take-off or landing crossing was found.
+  bool refineVertical(uint32_t base, uint32_t w, uint32_t onset, uint32_t iTo, uint32_t iLd, double* takeoff,
+                      double* landing, float* impactG) const;
 
   DetectorConfig cfg_;
   float ring_[kRingSize];
+  int16_t raw_[kRingSize][6];  // gx, gy, gz, ax, ay, az (FIFO order) for the refinement
+  bool rawOk_;                 // false once a sample arrives without its raw frame
   uint32_t n_;               // samples pushed so far
   State state_;
   float prev_;               // previous |a|

@@ -8,6 +8,8 @@
 
 using hs::CmjDetector;
 using hs::JumpResult;
+using hs::DetectorConfig;
+using hs::kCriticalFlags;
 
 namespace {
 
@@ -170,7 +172,9 @@ TEST(raw_frames_and_magnitudes_agree) {
   // Feeding raw frames (z axis only) gives the same jump as feeding |a|.
   synth::CmjSpec spec;
   const std::vector<float> m = synth::makeCmj(spec, nullptr);
-  CmjDetector a, b;
+  DetectorConfig v1;
+  v1.refineVertical = false;  // compare the |a| stage only
+  CmjDetector a(v1), b;
   JumpResult ja = JumpResult(), jb = JumpResult();
   int na = 0, nb = 0;
   for (float v : m) {
@@ -183,4 +187,67 @@ TEST(raw_frames_and_magnitudes_agree) {
   CHECK_EQ(nb, 1);
   CHECK_NEAR(ja.takeoffSample, jb.takeoffSample, 1e-6);
   CHECK_NEAR(ja.landingSample, jb.landingSample, 1e-6);
+}
+
+// v2: with raw frames, take-off and landing are refined on the vertical component.
+static std::vector<hs::bmi270::RawFrame> zOnlyFrames(const std::vector<float>& m) {
+  std::vector<hs::bmi270::RawFrame> out;
+  for (float v : m) out.push_back({0, 0, 0, 0, 0, static_cast<int16_t>(std::lround(v * 2048.0f))});
+  return out;
+}
+
+TEST(vertical_refinement_keeps_a_clean_jump) {
+  // Without rocking the vertical crossings are the |a| crossings; only the
+  // constant offset is subtracted.
+  synth::CmjSpec spec;
+  const std::vector<float> m = synth::makeCmj(spec, nullptr);
+  DetectorConfig v1;
+  v1.refineVertical = false;
+  CmjDetector a(v1), b;
+  JumpResult ja = JumpResult(), jb = JumpResult();
+  for (const auto& f : zOnlyFrames(m)) {
+    if (a.push(f)) ja = a.lastJump();
+    if (b.push(f)) jb = b.lastJump();
+  }
+  CHECK(jb.refined);
+  CHECK(!ja.refined);
+  CHECK_NEAR(jb.takeoffSample, ja.takeoffSample, 1.0);
+  CHECK_NEAR(jb.landingSample, ja.landingSample, 1.0);
+  CHECK_NEAR(jb.flightS, (jb.landingSample - jb.takeoffSample) / 800.0 - 0.028, 1e-5);
+  CHECK_EQ(jb.flags & kCriticalFlags, 0);
+}
+
+TEST(vertical_refinement_ignores_rocking_after_takeoff) {
+  // The failure seen on 9 Dec: after take-off the node rocks on the belt. A
+  // 1.5 g horizontal oscillation for 150 ms keeps |a| above 0.35 g, so the
+  // |a| take-off comes late; the vertical component does not see it.
+  synth::CmjSpec spec;
+  synth::CmjTruth truth;
+  const std::vector<float> m = synth::makeCmj(spec, &truth);
+  std::vector<hs::bmi270::RawFrame> frames = zOnlyFrames(m);
+  const size_t k0 = static_cast<size_t>(truth.takeoffS * spec.fs) + 2;
+  const size_t k1 = k0 + static_cast<size_t>(0.15 * spec.fs);
+  for (size_t k = k0; k < k1; ++k) {
+    const double t = static_cast<double>(k - k0) / spec.fs;
+    frames[k].ax = static_cast<int16_t>(std::lround(1.5 * std::sin(2 * 3.14159265358979 * 25.0 * t) * 2048.0));
+  }
+  DetectorConfig v1;
+  v1.refineVertical = false;
+  CmjDetector a(v1), b;
+  JumpResult ja = JumpResult(), jb = JumpResult();
+  int na = 0, nb = 0;
+  for (const auto& f : frames) {
+    if (a.push(f)) { ja = a.lastJump(); ++na; }
+    if (b.push(f)) { jb = b.lastJump(); ++nb; }
+  }
+  CHECK_EQ(na, 1);
+  CHECK_EQ(nb, 1);
+  // Reference: the same jump without rocking, |a| events.
+  CmjDetector c(v1);
+  JumpResult jc = JumpResult();
+  for (const auto& f : zOnlyFrames(m))
+    if (c.push(f)) jc = c.lastJump();
+  CHECK(ja.flightS < jc.flightS - 0.10);  // v1 loses most of the rocking
+  CHECK(jb.refined);
+  CHECK_NEAR(jb.flightS + 0.028, jc.flightS, 0.002);  // v2 recovers it
 }
