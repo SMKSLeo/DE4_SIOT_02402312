@@ -16,7 +16,7 @@ inline float absf(float x) { return x < 0 ? -x : x; }
 float heightFromFlightCm(float flightS) { return 100.0f * kG * flightS * flightS / 8.0f; }
 
 void JumpResult::recompute(float fsHz) {
-  flightS = static_cast<float>((landingSample - takeoffSample) / fsHz);
+  flightS = static_cast<float>((landingSample - takeoffSample) / fsHz - flightOffsetS);
   heightCm = heightFromFlightCm(flightS);
   if (onsetSample >= 0) {
     tttS = static_cast<float>((takeoffSample - onsetSample) / fsHz);
@@ -30,7 +30,11 @@ void JumpResult::recompute(float fsHz) {
 CmjDetector::CmjDetector(const DetectorConfig& cfg) : cfg_(cfg) { reset(); }
 
 void CmjDetector::reset() {
-  for (uint32_t i = 0; i < kRingSize; ++i) ring_[i] = 1.0f;
+  for (uint32_t i = 0; i < kRingSize; ++i) {
+    ring_[i] = 1.0f;
+    for (int a = 0; a < 6; ++a) raw_[i][a] = 0;
+  }
+  rawOk_ = true;
   n_ = 0;
   state_ = State::Ground;
   prev_ = 1.0f;
@@ -55,12 +59,22 @@ bool CmjDetector::push(const bmi270::RawFrame& f) {
   const float x = f.ax / bmi270::kAccLsbPerG;
   const float y = f.ay / bmi270::kAccLsbPerG;
   const float z = f.az / bmi270::kAccLsbPerG;
-  return pushMagnitude(sqrtf(x * x + y * y + z * z), bmi270::isClipped(f), bmi270::isGyroClipped(f));
+  const int16_t raw[6] = {f.gx, f.gy, f.gz, f.ax, f.ay, f.az};
+  return step(sqrtf(x * x + y * y + z * z), bmi270::isClipped(f), bmi270::isGyroClipped(f), raw);
 }
 
 bool CmjDetector::pushMagnitude(float m, bool clippedAcc, bool clippedGyr) {
+  return step(m, clippedAcc, clippedGyr, nullptr);
+}
+
+bool CmjDetector::step(float m, bool clippedAcc, bool clippedGyr, const int16_t* raw) {
   const uint32_t n = n_;
   ring_[n % kRingSize] = m;
+  if (raw == nullptr) {
+    rawOk_ = false;
+  } else {
+    for (int a = 0; a < 6; ++a) raw_[n % kRingSize][a] = raw[a];
+  }
   if (clippedAcc) lastClipAcc_ = n;
   if (clippedGyr) lastClipGyr_ = n;
   const float thr = cfg_.flightThresholdG;
@@ -107,7 +121,9 @@ bool CmjDetector::pushMagnitude(float m, bool clippedAcc, bool clippedGyr) {
           } else {
             landing_ = crossUp_;
             impactPeak_ = m;
-            impactEnd_ = n + static_cast<uint32_t>(cfg_.impactWindowS * cfg_.fsHz);
+            float wait = cfg_.impactWindowS;
+            if (cfg_.refineVertical && rawOk_ && cfg_.refineTailS > wait) wait = cfg_.refineTailS;
+            impactEnd_ = n + static_cast<uint32_t>(wait * cfg_.fsHz);
             state_ = State::Impact;
           }
         }
@@ -179,6 +195,7 @@ bool CmjDetector::finalise() {
 
   bool quietFound = false;
   uint32_t quietStart = searchStart;
+  int64_t baseStart = -1;  // start of the quiet window that set the baseline
   double mu = 1.0, sd = 0.02;
   if (iTo > searchStart + w) {
     // Running sums over the window ending at e (exclusive), moving backwards.
@@ -195,6 +212,7 @@ bool CmjDetector::finalise() {
       if (sdev < cfg_.quietSdMaxG && absf(static_cast<float>(mean - 1.0)) < cfg_.quietMeanTolG) {
         quietFound = true;
         quietStart = e - w;
+        baseStart = static_cast<int64_t>(e - w);
         mu = mean;
         sd = sdev;
         break;
@@ -238,6 +256,7 @@ bool CmjDetector::finalise() {
         sd = sd2;
         r.quietMeanG = static_cast<float>(mu);
         r.quietSdG = static_cast<float>(sd);
+        baseStart = static_cast<int64_t>(end2 - w);
         onset = findOnset(end2 - w, iTo, mu, sd);
       }
     }
@@ -269,6 +288,26 @@ bool CmjDetector::finalise() {
   if (lastClipAcc_ >= clipFrom) r.flags |= kFlagClipAcc;
   if (lastClipGyr_ >= clipFrom) r.flags |= kFlagClipGyr;
 
+  // --- v2: refine take-off and landing on the vertical component.
+  r.flightOffsetS = 0.0f;
+  r.refined = false;
+  if (cfg_.refineVertical && rawOk_ && quietFound && r.onsetSample >= 0 && baseStart >= static_cast<int64_t>(oldest)) {
+    double tk = 0, ld = 0;
+    float impact = 0;
+    const uint32_t base = static_cast<uint32_t>(baseStart);
+    const bool ok = refineVertical(base, w, static_cast<uint32_t>(r.onsetSample), iTo, static_cast<uint32_t>(landing_),
+                                   &tk, &ld, &impact);
+    if (impact < cfg_.impactMinG) r.flags |= kFlagNoImpact;
+    if (!ok || ld <= tk) {
+      r.flags |= kFlagFlightRange;  // events not trusted: keep the |a| events, show "?"
+    } else {
+      r.takeoffSample = tk;
+      r.landingSample = ld;
+      r.flightOffsetS = cfg_.flightOffsetS;
+      r.refined = true;
+    }
+  }
+
   r.recompute(fs);
   // Plausible CMJ flight: about 0.25 s (8 cm) to 0.95 s (110 cm).
   if (r.flightS < 0.25f || r.flightS > 0.95f) r.flags |= kFlagFlightRange;
@@ -283,6 +322,101 @@ bool CmjDetector::finalise() {
   ++jumpCount_;
   last_ = r;
   return true;
+}
+
+bool CmjDetector::refineVertical(uint32_t base, uint32_t w, uint32_t onset, uint32_t iTo, uint32_t iLd, double* takeoff,
+                                 double* landing, float* impactG) const {
+  // Gravity direction from the quiet-stance window [base, base + w).
+  float gx = 0, gy = 0, gz = 0;
+  for (uint32_t k = base; k < base + w; ++k) {
+    const int16_t* f = raw_[k % kRingSize];
+    gx += f[3];
+    gy += f[4];
+    gz += f[5];
+  }
+  const float inv = 1.0f / (static_cast<float>(w) * bmi270::kAccLsbPerG);
+  gx *= inv;
+  gy *= inv;
+  gz *= inv;
+  const float gNorm = sqrtf(gx * gx + gy * gy + gz * gz);
+  if (gNorm < 0.5f) return false;
+  // Attitude quaternion (w, x, y, z): shortest arc from the gravity direction to +Z.
+  float qw, qx, qy, qz;
+  const float c = gz / gNorm;
+  if (c < -0.999999f) {
+    qw = 0;
+    qx = 1;
+    qy = 0;
+    qz = 0;
+  } else {
+    qw = 1.0f + c;
+    qx = gy / gNorm;
+    qy = -gx / gNorm;
+    qz = 0;
+    const float qn = sqrtf(qw * qw + qx * qx + qy * qy + qz * qz);
+    qw /= qn;
+    qx /= qn;
+    qy /= qn;
+    qz /= qn;
+  }
+  const float thr = cfg_.flightThresholdG;
+  const float dt = 1.0f / cfg_.fsHz;
+  const float radPerLsb = 3.14159265f / (180.0f * bmi270::kGyrLsbPerDps);
+  const uint32_t tail = static_cast<uint32_t>(cfg_.refineTailS * cfg_.fsHz);
+  const uint32_t last = (iLd + tail < n_) ? iLd + tail : n_;
+  float peak = -1e9f, imp = -1e9f, prev = 0;
+  int64_t peakK = -1;
+  bool haveTk = false, haveUp = false, haveLd = false;
+  double tk = 0, lastUp = 0, ld = 0;
+  for (uint32_t k = base; k <= last; ++k) {
+    const int16_t* f = raw_[k % kRingSize];
+    const float ax = f[3] / bmi270::kAccLsbPerG, ay = f[4] / bmi270::kAccLsbPerG, az = f[5] / bmi270::kAccLsbPerG;
+    const float fz = (2.0f * (qx * qz - qy * qw) * ax + 2.0f * (qy * qz + qx * qw) * ay +
+                      (1.0f - 2.0f * (qx * qx + qy * qy)) * az) /
+                     gNorm;
+    if (k >= onset) {
+      if (k <= iTo && fz > peak) {
+        peak = fz;
+        peakK = k;
+        haveTk = false;
+        haveUp = false;
+      } else if (k > base && peakK >= 0 && static_cast<int64_t>(k) > peakK) {
+        if (!haveTk && prev >= thr && fz < thr) {
+          tk = static_cast<double>(k) - 1.0 + (prev - thr) / (prev - fz);
+          haveTk = true;
+        } else if (haveTk && prev < thr && fz >= thr) {
+          lastUp = static_cast<double>(k) - 1.0 + (thr - prev) / (fz - prev);
+          haveUp = true;
+        }
+      }
+      if (k >= iLd && fz > imp) {
+        imp = fz;
+        haveLd = haveUp;
+        ld = lastUp;
+      }
+    }
+    prev = fz;
+    // Body-frame rotation over one sample: q <- q * dq.
+    const float wx = f[0] * radPerLsb * dt, wy = f[1] * radPerLsb * dt, wz = f[2] * radPerLsb * dt;
+    const float ang = sqrtf(wx * wx + wy * wy + wz * wz);
+    if (ang > 0) {
+      const float s = sinf(ang / 2) / ang, cw = cosf(ang / 2);
+      const float dx = wx * s, dy = wy * s, dz = wz * s;
+      const float nw = qw * cw - qx * dx - qy * dy - qz * dz;
+      const float nx = qw * dx + qx * cw + qy * dz - qz * dy;
+      const float ny = qw * dy - qx * dz + qy * cw + qz * dx;
+      const float nz = qw * dz + qx * dy - qy * dx + qz * cw;
+      const float qn = sqrtf(nw * nw + nx * nx + ny * ny + nz * nz);
+      qw = nw / qn;
+      qx = nx / qn;
+      qy = ny / qn;
+      qz = nz / qn;
+    }
+  }
+  *impactG = imp;
+  *takeoff = tk;
+  *landing = ld;
+  return haveTk && haveLd;
 }
 
 }  // namespace hs

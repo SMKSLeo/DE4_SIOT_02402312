@@ -27,7 +27,10 @@ def test_flight_error_is_small_and_stable():
         sim = simulate_set(typical_set(6, seed=seed), SimConfig(seed=seed))
         res = detect(sim.frames)
         assert len(res.jumps) == 6
-        errors += [j.flight_s - t.flight_s for j, t in zip(res.jumps, sim.truth, strict=False)]
+        # Event interval: the reported flight adds back the constant video offset (v2).
+        errors += [
+            j.flight_s + j.flight_offset_s - t.flight_s for j, t in zip(res.jumps, sim.truth, strict=False)
+        ]
     errors = np.array(errors)
     assert 0.0 < errors.mean() < 0.030  # positive bias, below 30 ms
     assert errors.std(ddof=1) < 0.006  # spread below 6 ms (~1 % of flight)
@@ -42,7 +45,9 @@ def test_measured_sample_rate_removes_clock_error():
     truth = sim.truth[0]
     assert measured.flight_s - truth.flight_s < 0.03
     # Same samples, wrong rate: flight shrinks by 792/800.
-    assert nominal.flight_s == pytest.approx(measured.flight_s * fs_true / 800.0, rel=1e-4)
+    # (the constant video offset is subtracted after the conversion, so add it back)
+    off = measured.flight_offset_s
+    assert nominal.flight_s + off == pytest.approx((measured.flight_s + off) * fs_true / 800.0, rel=1e-4)
     assert (measured.height_cm - nominal.height_cm) / measured.height_cm == pytest.approx(
         1 - (fs_true / 800) ** 2, abs=2e-3
     )

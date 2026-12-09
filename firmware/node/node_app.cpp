@@ -386,9 +386,17 @@ void finishSet(bool save) {
   beep(2000, 100);
   flashScreen();
   const double elapsed = (g_set.endUs - g_set.startUs) / 1e6;
-  g_set.odrHz = elapsed > 1.0 ? static_cast<float>(g_set.frames / elapsed) : bmi::kOdrNominalHz;
-  for (uint16_t i = 0; i < g_set.jumpCount; ++i) g_set.jumps[i].recompute(g_set.odrHz);
   g_set.fifoOverflows = imuStatus().overflows - g_overflowsAtStart;
+  // Frames lost in a FIFO overflow make frames/elapsed read low (788 Hz in one
+  // set on 9 Dec), which would lengthen every flight. Measure the rate only on
+  // overflow-free sets and otherwise reuse the last clean measurement.
+  if (g_set.fifoOverflows == 0 && elapsed > 1.0) {
+    g_set.odrHz = static_cast<float>(g_set.frames / elapsed);
+    g_prefs.putFloat("odr", g_set.odrHz);
+  } else {
+    g_set.odrHz = g_prefs.getFloat("odr", HS_ODR_FALLBACK_HZ);
+  }
+  for (uint16_t i = 0; i < g_set.jumpCount; ++i) g_set.jumps[i].recompute(g_set.odrHz);
   g_set.batteryPctEnd = static_cast<int>(M5.Power.getBatteryLevel());
   g_mode = Mode::Idle;
   g_infoPage = 0;

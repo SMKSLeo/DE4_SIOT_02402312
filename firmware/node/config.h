@@ -2,7 +2,7 @@
 // Node settings. Nothing here is secret; secrets go in secrets.h.
 #pragma once
 
-#define HS_NODE_VERSION "node-0.1.1"
+#define HS_NODE_VERSION "node-0.2.0"  // 0.2.0: detector v2 (vertical refinement)
 
 // Bus and sensor
 #define HS_I2C_FREQ_HZ 400000UL
@@ -11,6 +11,7 @@
 // Recording
 #define HS_MAX_SET_SECONDS 360       // raw capture limit per set (PSRAM: 3.5 MB at 800 Hz)
 #define HS_MAX_JUMPS_PER_SET 24
+#define HS_ODR_FALLBACK_HZ 805.3f     // this node's rate in overflow-free sets (9 Dec 2026)
 #define HS_CALIBRATION_SECONDS 3     // quiet stance after KEY1
 #define HS_CALIBRATION_SD_MAX_G 0.05f
 #define HS_WINDOW_BEFORE_ONSET_S 1.0f   // raw kept before movement onset
