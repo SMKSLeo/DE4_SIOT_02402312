@@ -14,7 +14,7 @@ same register configuration ([`bmi270.h`](node/src/hs_core/bmi270.h)):
 | --- | --- | --- |
 | Accelerometer range | ±16 g (2048 LSB/g) | Landing impacts must not clip. The course's tennis example kept the ±2 g power-on default and clipped. |
 | Gyroscope range | ±2000 °/s (16.4 LSB/(°/s)) | Same reason |
-| Output data rate | 800 Hz, normal filter (≈343 Hz cut-off) | 1.25 ms per sample, about 0.2 cm of jump height; finer than one 240 fps video frame (0.66 cm) |
+| Output data rate | 800 Hz, normal filter (≈343 Hz cut-off) | 1.25 ms per sample, about 0.2 cm of jump height; finer than one 120 fps video frame (about 1.2 cm) |
 | Read-out | 2 KB on-chip FIFO, headerless gyro+accel frames | Sample timing comes from the sensor clock, not from Wi-Fi or screen activity |
 | Time base | Frame count against the ESP32 crystal; NTP for wall-clock time | Each set measures its own sample rate, so flight times use the measured rate |
 
