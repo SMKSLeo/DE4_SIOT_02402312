@@ -15,10 +15,10 @@ hotspot and NTP; HTTPS upload; endurance ≥ 30 min. Keep the summary photo and 
 
 | Item | Rule |
 | --- | --- |
-| Position | Front of the waist, beside the navel, on the outer face of the belt, where the athlete can reach KEY1 and lift the node off to read the set. Of the trunk sites compared with a force plate, the sacrum estimated ground reaction force best (Kerns et al. 2023); the front was chosen for use and is tested against video. |
+| Position | Side of the pelvis, over the iliac crest (the bony top of the hip bone, where the belt sits), the same side every time, within reach of the hand for KEY1. Of the trunk sites compared with a force plate, the sacrum estimated ground reaction force best (Kerns et al. 2023); that study did not include the iliac crest, so this placement is tested against video. |
 | Orientation | Screen facing out, KEY1 end up, every time |
 | Fixing | Magnetic. The phone clamp of a DJI gimbal sits behind the belt with its jaws hooked over both edges; the node's back magnet holds it to the clamp through the belt. Belt loops either side stop it sliding. Changed on 9 Dec 2026 from a hook-and-loop pad on the belt, which let the node rock on the fabric. |
-| Marking | Mark the belt position at the navel and the belt tension; use the same each time |
+| Marking | Mark the belt position over the iliac crest and the belt tension; use the same each time |
 | Calibration | 3 s still after KEY1 (automatic). The session stores the gravity vector in sensor axes, so a change in how the node was worn shows up in the data. |
 
 ## 3. Test session (CMJ, before training)
