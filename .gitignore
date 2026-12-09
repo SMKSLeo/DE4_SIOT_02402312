@@ -72,3 +72,6 @@ Thumbs.db
 .idea/
 .vscode/
 *.swp
+
+# M5Stack model, downloaded for hardware/cradle (not ours to redistribute)
+hardware/cradle/StickS3.stl
