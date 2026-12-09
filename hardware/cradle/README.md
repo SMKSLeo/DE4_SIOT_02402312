@@ -32,6 +32,7 @@ clearance each side, 0.20 mm behind, 0.15 mm under the rails.
 | `cradle_belt38.stl`, `cradle_belt50.stl` | Cradles for 38 mm and 50 mm belts (28.1 × 49.0 × 23.9 mm and 28.1 × 55.4 × 23.9 mm) |
 | `fit_test_belt38.stl` | An 8 mm slice of the cradle to check the fit and the belt before the full print. The two fit-test files are the same |
 | `render.py` | The preview above |
+| `render_views.py` | Clean renders of the 50 mm version: `cradle_worn.png`, `cradle_exploded.png`, `cradle_body_side.png` (z-buffer, so no part shows through another) |
 
 Another belt width: `python cradle.py StickS3.stl . --belt 45`.
 
