@@ -9,7 +9,7 @@ not been released.
 
 - **Purpose.** To let readers of the DESE71003 Sensing & IoT coursework report
   (Imperial College London, 2026–27) check and reproduce its numbers: the athlete's
-  measurement noise, the agreement between the waist IMU node and 240 fps video, the
+  measurement noise, the agreement between the hip-worn IMU node and 120 fps video, the
   system's performance, and the relations between training load, wellbeing and
   countermovement-jump (CMJ) height.
 - **Created by** the author of the report, who is also the only athlete in the data.
@@ -56,7 +56,7 @@ not been released.
 - **CMJ, node.** M5StickS3 (ESP32-S3, Bosch BMI270) worn over the sacrum; ±16 g,
   ±2000 °/s, 800 Hz nominal with the real rate measured per set; jumps detected on the
   device; uploaded over HTTPS. Protocol: `docs/protocol.md`.
-- **CMJ, video.** iPhone slow motion, 1080p at 240 fps; take-off and landing frames
+- **CMJ, video.** iPhone slow motion, 1080p at 120 fps; take-off and landing frames
   chosen by hand in My Jump Lab; height = g·t²/8 with g = 9.81 m/s².
 - **Check-ins.** Typed by the athlete each morning (PZP wellness scale).
 - **Training.** Session RPE (CR-10) about 30 minutes after each session, with duration

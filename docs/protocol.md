@@ -29,7 +29,7 @@ context and record the context; contexts are analysed separately.
 
 Before leaving
 1. Charge the node. Free space on the phone.
-2. iPhone: Settings → Camera → Record Slo-mo → 1080p at 240 fps.
+2. iPhone: Settings → Camera → Record Slo-mo → 1080p at 120 fps.
 
 At the gym
 
