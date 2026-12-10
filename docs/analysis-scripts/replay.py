@@ -1,7 +1,7 @@
 import sys, pandas as pd, numpy as np, datetime as dt
-sys.path.insert(0,'/home/claude/de4_soit_02402312/analysis')
+sys.path.insert(0,'analysis')
 from honestsignal.readiness import summarise_day
-h=pd.read_csv('/home/claude/de4_soit_02402312/data/public/cmj_myjumplab_history.csv')
+h=pd.read_csv('data/public/cmj_myjumplab_history.csv')
 inc = h[h['include']==True] if 'include' in h.columns else h
 dcol=[c for c in h.columns if 'date' in c or c=='day'][0]
 ses=inc.groupby(dcol).agg(mean_cm=('height_cm','mean'),n_jumps=('height_cm','size'),sd_cm=('height_cm','std')).reset_index().rename(columns={dcol:'date'})

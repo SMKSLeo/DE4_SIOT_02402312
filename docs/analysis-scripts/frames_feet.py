@@ -2,7 +2,7 @@
 import sys, numpy as np
 from scipy.ndimage import median_filter
 def load(name):
-    d = np.load(f'/tmp/t6/out/{name}_cols.npz'); return d['rows'].astype(float), d['pts'], d['diff']
+    d = np.load(f'data/private/frames/out/{name}_cols.npz'); return d['rows'].astype(float), d['pts'], d['diff']
 def feet(colmax):
     """Return (left_bottom, right_bottom, split_x) for one frame; NaN if not found."""
     c = median_filter(colmax, size=5, mode='nearest'); ok = c >= 0
@@ -41,4 +41,4 @@ if __name__ == '__main__':
     print('R:', ' '.join('%d' % x if np.isfinite(x) else 'nan' for x in R[a:b]))
     dp = np.diff(pts); bad = np.where(np.abs(dp - 33.333) > 1)[0]
     print('irregular pts at frames:', bad.tolist()[:10])
-    np.savez(f'/tmp/t6/out/{name}_feet.npz', L=L, R=R, pts=pts, apex=apex)
+    np.savez(f'data/private/frames/out/{name}_feet.npz', L=L, R=R, pts=pts, apex=apex)

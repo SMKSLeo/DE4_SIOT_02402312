@@ -3,10 +3,10 @@
 These are the scripts that produced the co-test, test-set, frame-count, fusion and replay results and
 Figures 3 and 4 of the report. They are kept here as a record of the method.
 
-They read private exports that are not in this repository (raw `.hsr` windows from the private bucket,
-the test videos, and the WHOOP and check-in exports), and their paths point at the working folders used
-at the time. They therefore do not run from a clean clone. `python tools/reproduce.py` regenerates the
-reliability statistics from the public jump history.
+Run them from the repository root. They read private exports that are not in this repository: raw
+`.hsr` windows from the private bucket, the test videos, and the WHOOP and check-in exports, expected
+under `data/private/` (git-ignored). They therefore do not run from a clean clone.
+`python tools/reproduce.py` regenerates the reliability statistics from the public jump history.
 
 | File | What it does |
 | --- | --- |

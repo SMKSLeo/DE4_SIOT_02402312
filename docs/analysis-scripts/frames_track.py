@@ -1,7 +1,7 @@
 """Track the lowest point of each bare foot through the jump (per frame) in a slow-motion export.
-Usage: track.py jN  -> writes /tmp/t6/out/jN_trace.npz and a diagnostic mask image."""
+Usage: track.py jN  -> writes data/private/frames/out/jN_trace.npz and a diagnostic mask image."""
 import sys, cv2, numpy as np, os
-name = sys.argv[1]; path = f'/tmp/t6/{name}.mp4'; os.makedirs('/tmp/t6/out', exist_ok=True)
+name = sys.argv[1]; path = f'data/private/frames/{name}.mp4'; os.makedirs('data/private/frames/out', exist_ok=True)
 Y0 = 640          # analyse rows Y0..1280
 X0, X1 = 90, 700  # ignore the beige box at the left edge
 def skin(bgr):
@@ -26,5 +26,5 @@ while True:
     rows.append(colmax.astype(np.int16))
     i += 1
 cap.release(); n = i
-rows = np.array(rows[:n]); np.savez_compressed(f'/tmp/t6/out/{name}_cols.npz', rows=rows, pts=pts[:n], diff=diff[:n])
+rows = np.array(rows[:n]); np.savez_compressed(f'data/private/frames/out/{name}_cols.npz', rows=rows, pts=pts[:n], diff=diff[:n])
 print(name, 'frames', n, 'pts step ms: median %.3f min %.3f max %.3f' % (np.median(np.diff(pts[:n])), np.diff(pts[:n]).min(), np.diff(pts[:n]).max()))

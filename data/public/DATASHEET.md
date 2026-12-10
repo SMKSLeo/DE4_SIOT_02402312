@@ -2,8 +2,12 @@
 
 Written in the format of *Datasheets for Datasets* (Gebru et al., Communications of
 the ACM 64(12), 2021). `MANIFEST.json` lists the files in this release with their row
-counts and SHA-256 hashes; a file described below but missing from the manifest has
-not been released.
+counts and SHA-256 hashes.
+
+**Released:** `cmj_myjumplab_history.csv` only (55 jumps). The other tables below are
+documented so the format is clear, but I kept them private: they hold my health data
+(WHOOP, check-ins) or come from the private database, and the report gives the results
+computed from them.
 
 ## Motivation
 
@@ -20,19 +24,19 @@ not been released.
 - **Instances.** One athlete (pseudonymous code `A01`). Each file is one table; rows
   are jumps, test sets or days.
 - **Period.** CMJ history from 2026-09-04; check-ins from 2026-08-29; WHOOP from the
-  day the strap was first worn; node sets and coach decisions from 2026-11-27. The
-  monitoring week ends on 2026-12-05.
+  day the strap was first worn (13 Nov 2026); node sets from 28 Nov 2026. The data in
+  the report end on 10 Dec 2026.
 - **Files.**
 
-| File | One row per | Columns |
-| --- | --- | --- |
-| `cmj_myjumplab_history.csv` | CMJ labelled in My Jump Lab before the node existed | `athlete`, `date`, `jump` (order within the day), `flight_ms`, `height_cm`, `include` (0 = excluded from means), `flags` |
-| `cmj_sessions.csv` | test set recorded by the node, or a video-only set | `athlete`, `date`, `session` (S01, S02, … in time order), `source`, `seq` (node's set counter), `duration_s`, `odr_measured_hz`, `fifo_overflows`, `calibration_sd_g`, `battery_pct_start`, `battery_pct_end`, `upload_latency_s` |
-| `cmj_jumps.csv` | jump measured by the node or labelled from video | `athlete`, `date`, `session`, `source` (`node` or `video`), `jump`, `flight_ms`, `height_cm`, `ttt_ms`, `propulsion_peak_g`, `landing_peak_g`, `flags` |
-| `checkins.csv` | morning check-in | `athlete`, `date`, `sleep`, `stress`, `fatigue`, `soreness` (1–5, 5 = worst), `sharpness` (1–5, 1 = worst), `rhr_bpm`, `rhr_source` |
-| `training.csv` | training session | `athlete`, `date`, `kind`, `intent`, `duration_min`, `srpe` (CR-10), `load_au` (sRPE × minutes) |
-| `whoop_daily.csv` | day | `athlete`, `date`, `recovery_pct`, `hrv_rmssd_ms`, `rhr_bpm`, `sleep_h`, `sleep_performance_pct`, `strain` |
-| `coach_decisions.csv` | coach decision | `athlete`, `date`, `decision` (progress, maintain, adjust, deload) |
+| File | Released | One row per | Columns |
+| --- | --- | --- | --- |
+| `cmj_myjumplab_history.csv` | yes | CMJ labelled in My Jump Lab before the node existed | `athlete`, `date`, `jump` (order within the day), `flight_ms`, `height_cm`, `include` (0 = excluded from means), `flags` |
+| `cmj_sessions.csv` | no | test set recorded by the node, or a video-only set | `athlete`, `date`, `session` (S01, S02, … in time order), `source`, `seq` (node's set counter), `duration_s`, `odr_measured_hz`, `fifo_overflows`, `calibration_sd_g`, `battery_pct_start`, `battery_pct_end`, `upload_latency_s` |
+| `cmj_jumps.csv` | no | jump measured by the node or labelled from video | `athlete`, `date`, `session`, `source` (`node` or `video`), `jump`, `flight_ms`, `height_cm`, `ttt_ms`, `propulsion_peak_g`, `landing_peak_g`, `flags` |
+| `checkins.csv` | no | morning check-in | `athlete`, `date`, `sleep`, `stress`, `fatigue`, `soreness` (1–5, 5 = worst), `sharpness` (1–5, 1 = worst), `rhr_bpm`, `rhr_source` |
+| `training.csv` | no | training session | `athlete`, `date`, `kind`, `intent`, `duration_min`, `srpe` (CR-10), `load_au` (sRPE × minutes) |
+| `whoop_daily.csv` | no | day | `athlete`, `date`, `recovery_pct`, `hrv_rmssd_ms`, `rhr_bpm`, `sleep_h`, `sleep_performance_pct`, `strain` |
+| `coach_decisions.csv` | no | coach decision | `athlete`, `date`, `decision` (progress, maintain, adjust, deload) |
 
 - **Pairing.** In `cmj_jumps.csv`, a video label and a node jump with the same
   `session` and `jump` are the same physical jump. A video label with `jump` ≥ 100 is

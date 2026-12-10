@@ -2,7 +2,7 @@
 import sys, numpy as np, pandas as pd, matplotlib
 matplotlib.use('Agg'); import matplotlib.pyplot as plt
 from matplotlib import font_manager as fm
-sys.path.insert(0, '/home/claude/de4_soit_02402312/analysis')
+sys.path.insert(0, 'analysis')
 from honestsignal.rawfile import read_hsr
 from honestsignal.detector import detect, DetectorConfig
 from honestsignal.phases import world_vertical
@@ -13,9 +13,9 @@ plt.rcParams.update({'font.family':'TeX Gyre Termes','font.size':10,'axes.labels
     'axes.linewidth':0.6,'xtick.major.width':0.6,'ytick.major.width':0.6,'lines.solid_capstyle':'butt'})
 BLUE='#257DE0'; ORANGE='#F47230'; GREY='#8C8C8C'; RED='#D64545'
 FS=805.30
-nodes=pd.read_csv('/tmp/cotest/node_jumps.csv'); dev=pd.read_csv('/tmp/cotest/out/dev_final.csv')
+nodes=pd.read_csv('data/private/cotest/node_jumps.csv'); dev=pd.read_csv('data/private/cotest/out/dev_final.csv')
 test=pd.read_csv(sys.argv[1]) if len(sys.argv)>1 else None
-seq=20; r=nodes[nodes.seq==seq].iloc[0]; w=read_hsr(f'/tmp/cotest/raw/{r.session_id}.hsr').windows[0]
+seq=20; r=nodes[nodes.seq==seq].iloc[0]; w=read_hsr(f'data/private/cotest/raw/{r.session_id}.hsr').windows[0]
 j2=detect(w.frames, DetectorConfig(fs_hz=FS)).jumps[0]; j1=detect(w.frames, DetectorConfig(fs_hz=FS, refine_vertical=False)).jumps[0]
 acc=w.acc_g(); gyr=w.gyr_dps(); on=int(j2.onset_sample); q=slice(on-int(0.55*FS), on-int(0.05*FS))
 fz,_=world_vertical(acc,gyr,FS,q,track=True); m=np.linalg.norm(acc,axis=1)
@@ -73,6 +73,6 @@ v1b=(dev.v1_cm-dev.video_cm).mean()
 bx.text(33.5,-4.35,'v1 bias ' + f'{v1b:.1f}'.replace('-', '\u2212') + ' cm, off axis',ha='left',va='center',color='#555555')
 bx.annotate('',xy=(46.3,-4.95),xytext=(46.3,-3.75),arrowprops=dict(arrowstyle='->',color=GREY,lw=0.8))
 bx.text(-0.27,1.03,'(b)',transform=bx.transAxes,fontweight='bold',va='bottom')
-out=sys.argv[2] if len(sys.argv)>2 else '/tmp/cotest/fig/fig_validation.pdf'
+out=sys.argv[2] if len(sys.argv)>2 else 'data/private/cotest/fig/fig_validation.pdf'
 fig.savefig(out); fig.savefig(out.replace('.pdf','.png'),dpi=200)
 print(out)

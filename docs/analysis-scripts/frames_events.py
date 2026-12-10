@@ -3,7 +3,7 @@ Take-off frame  = first frame in which BOTH feet are >= RISE px above their pre-
 Landing frame   = first frame in which EITHER foot has stopped descending (it has reached the level it holds afterwards).
 """
 import sys, numpy as np
-sys.path.insert(0, '/tmp/t6/scripts')
+sys.path.insert(0, 'docs/analysis-scripts')
 from feet import traces
 RISE = 4
 def find_jump(L, R, all_=False):
