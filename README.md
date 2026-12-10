@@ -142,11 +142,10 @@ Imperial College brand fonts and logos are not redistributed here.
 
 ## Use of AI
 
-I built this with a lot of help from Claude (Anthropic). It drafted much of the code,
-the tests and the documentation from my instructions; I reviewed, ran and changed what
+I built this with help from Claude. It helped me draft the code,
+provide guidance for the tests and the documentation structure from my instructions; I reviewed, ran and changed what
 it produced. I set the goals, made the design decisions, collected and checked the data,
-and I am responsible for everything in the report, whose AI-use declaration says where AI
-was used.
+and I am responsible for everything in the report.
 
 ## Licence
 
