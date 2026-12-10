@@ -6,7 +6,7 @@ in my fatigue from ordinary day-to-day noise.
 Coursework for **DESE71003 Sensing and Internet of Things**, MEng Design Engineering,
 Imperial College London, by Ziheng (Leo) Liu.
 
-Video (5 minutes): <https://youtu.be/t2PmlIL5t_Q>. The report was submitted as a PDF.
+Video (5 minutes): <https://youtu.be/-PgxXl_hi-8>. The report was submitted as a PDF.
 
 [![firmware](https://github.com/SMKSLeo/DE4_SIoT_02402312/actions/workflows/firmware.yml/badge.svg)](.github/workflows/firmware.yml)
 [![analysis](https://github.com/SMKSLeo/DE4_SIoT_02402312/actions/workflows/analysis.yml/badge.svg)](.github/workflows/analysis.yml)
