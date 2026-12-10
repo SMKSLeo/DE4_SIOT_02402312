@@ -42,7 +42,7 @@ st.subheader("Node vs video (Bland–Altman)")
 pairs = d.get("pairs", pd.DataFrame())
 pairs = pairs.dropna(subset=["node_cm", "video_cm"]) if not pairs.empty else pairs
 if len(pairs) < 3:
-    st.info("Needs at least three jumps measured by both the node and 240 fps video.")
+    st.info("Needs at least three jumps measured by both the node and 120 fps video.")
 else:
     ba = bland_altman(pairs["node_cm"].to_numpy(), pairs["video_cm"].to_numpy())
     a, b, c, e = st.columns(4)
