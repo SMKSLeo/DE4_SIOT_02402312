@@ -108,13 +108,14 @@ streamlit run dashboard/app.py        # demo mode, no credentials needed
 ```bash
 pip install -e "analysis[plots]"
 python tools/reproduce.py             # writes report/generated/numbers.tex and report/figures/
-python tools/coverage.py              # which source has data on which day of the monitoring week
-python tools/plot_jump.py data/private/<set>.hsr --video <take-off> <landing> --flash <frame>
-                                      # one jump's waveform, phases, node and video events
+python tools/plot_jump.py data/sample/sim_set.hsr
+                                      # one jump's waveform and phases, on the simulated sample set
 ```
 
 The report takes its numbers from the macros in `numbers.tex`, so the text, tables and
-figures all come from the same run.
+figures all come from the same run. `tools/coverage.py` and `docs/analysis-scripts/` need the
+private exports (WHOOP, check-ins, raw windows), which are not published, so they do not run
+from a clean clone.
 
 **Set up the backend**: see [`server/README.md`](server/README.md).
 
