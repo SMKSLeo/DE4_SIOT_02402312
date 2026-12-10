@@ -1,11 +1,11 @@
 import sys, numpy as np, pandas as pd
-sys.path.insert(0, '/home/claude/de4_soit_02402312/analysis')
+sys.path.insert(0, 'analysis')
 from honestsignal.rawfile import read_hsr
 from honestsignal.phases import world_vertical
-nodes=pd.read_csv('/tmp/cotest/node_jumps.csv'); v=pd.read_csv('/tmp/cotest/out/v2_first_pass.csv')
+nodes=pd.read_csv('data/private/cotest/node_jumps.csv'); v=pd.read_csv('data/private/cotest/out/v2_first_pass.csv')
 gs=[]
 for seq in range(17,23):
-    r=nodes[nodes.seq==seq].iloc[0]; rf=read_hsr(f'/tmp/cotest/raw/{r.session_id}.hsr'); w=rf.windows[0]
+    r=nodes[nodes.seq==seq].iloc[0]; rf=read_hsr(f'data/private/cotest/raw/{r.session_id}.hsr'); w=rf.windows[0]
     acc=w.acc_g(rf.acc_lsb_per_g); gyr=w.gyr_dps(rf.gyr_lsb_per_dps); fs=r.odr_measured_hz
     on=int(r.onset_frame-w.first_frame); q=slice(on-int(0.55*fs), on-int(0.05*fs))
     fz,_=world_vertical(acc,gyr,fs,q,track=True); m=np.linalg.norm(acc,axis=1)

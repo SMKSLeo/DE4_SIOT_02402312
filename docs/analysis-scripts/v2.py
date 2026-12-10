@@ -1,5 +1,5 @@
 import sys, numpy as np, pandas as pd
-sys.path.insert(0, '/home/claude/de4_soit_02402312/analysis')
+sys.path.insert(0, 'analysis')
 from honestsignal.rawfile import read_hsr
 from honestsignal.phases import world_vertical
 THR=0.35; G=9.81
@@ -11,10 +11,10 @@ def cross_up_before(x, ipk, thr):  # walking back from ipk, last upward crossing
     for i in range(ipk, 0, -1):
         if x[i-1] < thr <= x[i]: return i-1 + (thr-x[i-1])/(x[i]-x[i-1])
     return np.nan
-nodes = pd.read_csv('/tmp/cotest/node_jumps.csv').sort_values(['seq','idx'])
+nodes = pd.read_csv('data/private/cotest/node_jumps.csv').sort_values(['seq','idx'])
 rows=[]
 for _,r in nodes.iterrows():
-    rf = read_hsr(f'/tmp/cotest/raw/{r.session_id}.hsr')
+    rf = read_hsr(f'data/private/cotest/raw/{r.session_id}.hsr')
     w = [w for w in rf.windows if w.jump_index==r.idx][0]
     acc=w.acc_g(rf.acc_lsb_per_g); gyr=w.gyr_dps(rf.gyr_lsb_per_dps); fs=r.odr_measured_hz
     on=int(r.onset_frame-w.first_frame); tk1=r.takeoff_frame-w.first_frame; ld1=r.landing_frame-w.first_frame
@@ -38,4 +38,4 @@ for _,r in nodes.iterrows():
         v2_ms=round(f2,1), v2_cm=round(G*(f2/1000)**2/8*100,1),
         dTO_ms=round((tk1-tk2)/fs*1000,1), dLD_ms=round((ld2-ld1)/fs*1000,1),
         prop_pk=round(fz[ipk],2), impact=round(fz[iim],2)))
-df=pd.DataFrame(rows); print(df.to_string(index=False)); df.to_csv('/tmp/cotest/out/v2_first_pass.csv',index=False)
+df=pd.DataFrame(rows); print(df.to_string(index=False)); df.to_csv('data/private/cotest/out/v2_first_pass.csv',index=False)

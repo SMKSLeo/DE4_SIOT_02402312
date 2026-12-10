@@ -25,4 +25,4 @@ def cp(k, n, a=0.05):
 for k, nn, lab in [(6, 8, "test recall"), (6, 6, "test precision")]:
     lo, hi = cp(k, nn); print(f"{lab}: {k}/{nn}, exact 95% CI {lo:.3f} to {hi:.3f}")
 print("R2 (SD of height differences <= 2.0 cm):", "met" if d.d_cm.std(ddof=1) <= 2.0 else "NOT met", "| flight bias <= 10 ms:", "met" if abs(d.d_ms.mean()) <= 10 else "NOT met")
-d.to_csv('/tmp/test3/out/test_pairs.csv', index=False)
+d.to_csv('data/private/testset/out/test_pairs.csv', index=False)

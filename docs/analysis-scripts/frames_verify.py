@@ -1,7 +1,7 @@
 import sys, cv2, numpy as np
 def rows_for(v, frames):
-    d = np.load(f'/tmp/t6/out/{v}_cols.npz'); rows = d['rows'].astype(float)
-    cap = cv2.VideoCapture(f'/tmp/t6/{v}.mp4'); tiles = []
+    d = np.load(f'data/private/frames/out/{v}_cols.npz'); rows = d['rows'].astype(float)
+    cap = cv2.VideoCapture(f'data/private/frames/{v}.mp4'); tiles = []
     # common crop for the whole strip
     xs = []; lows = []
     for n in frames:
