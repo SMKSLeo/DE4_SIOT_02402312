@@ -53,7 +53,7 @@ not been released.
 
 ## Collection process
 
-- **CMJ, node.** M5StickS3 (ESP32-S3, Bosch BMI270) worn over the sacrum; ±16 g,
+- **CMJ, node.** M5StickS3 (ESP32-S3, Bosch BMI270) worn on a belt over the right iliac crest; ±16 g,
   ±2000 °/s, 800 Hz nominal with the real rate measured per set; jumps detected on the
   device; uploaded over HTTPS. Protocol: `docs/protocol.md`.
 - **CMJ, video.** iPhone slow motion, 1080p at 120 fps; take-off and landing frames

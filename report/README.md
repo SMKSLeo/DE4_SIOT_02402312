@@ -1,7 +1,9 @@
 # Report
 
-IEEE conference format, XeLaTeX. `main.tex` holds the finished cover and the outline of
-the six-page body; the wording of the report is the author's own.
+The report itself was submitted as a PDF and is not in this repository. This folder holds
+what `tools/reproduce.py` generates for it (`generated/` and `figures/`) and `main.tex`,
+an early outline in IEEE conference format (XeLaTeX) from before the report was written.
+The report's AI declaration says where AI was used.
 
 Build on Overleaf (compiler: XeLaTeX) or locally with `latexmk` (`latexmkrc` selects
 XeLaTeX). The cover needs the Imperial Sans Text fonts and the Imperial logo in
@@ -14,6 +16,4 @@ Numbers and figures: `python tools/reproduce.py` (from the repository root) writ
 in the report updates together. Upload both folders with the source when building on
 Overleaf.
 
-Before submitting: tag the code (`git tag v1.0-submission && git push --tags`) so the
-cover's QR code points at the submitted version, set the video link, and make sure the
-markers can open the repository.
+The submitted state of the code is tagged `v1.0-submission`.

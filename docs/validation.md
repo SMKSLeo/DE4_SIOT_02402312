@@ -1,5 +1,8 @@
 # Validation and measurement science
 
+Sections 1 to 6 are the plan as I wrote it before the co-test, and I have left them as
+they were. The results of the co-test are in section 7 at the end.
+
 The question is not whether the node is *accurate* but whether it is *stable*:
 a constant offset can be calibrated away; random error decides the smallest change
 the coach can trust.
@@ -95,7 +98,8 @@ video frame. A sensor clock off by 1 % changes flight time by 1 % and height by 
 (h ∝ t²), about 1 cm — larger than the resolution — so each set measures its own rate
 against the ESP32 crystal and uses it. The self-test's rate check reports the clock
 error. Planned: re-run the detector on recorded raw windows decimated to 400, 200 and
-100 Hz to show how the height error grows as the rate falls.
+100 Hz to show how the height error grows as the rate falls. (Done on 10 Dec, see
+section 7.)
 
 ## 6. Limits of this design
 
@@ -130,3 +134,27 @@ tuned to the result.
   pipeline finds both and links every jump to its own video label (macros
   `\HsSimDry...`, labelled as simulation). The dry run tests the code; its
   agreement numbers say nothing about the node on real jumps.
+
+## 7. Results of the co-test (9 and 10 Dec 2026)
+
+- **9 Dec, development.** Six jumps with the node and 120 fps video. The first detector
+  (magnitude of acceleration only) read the flight 200 ms short (SD 15 ms), which is
+  22.7 cm low. The stored raw windows showed the node rocking on the belt after take-off
+  and before landing, which kept the magnitude above the threshold. I wrote a second
+  detector that times take-off and landing on the vertical component and subtracts a
+  constant 28 ms, and committed it (`37e593d`) before recording anything else. These six
+  jumps chose the method, so they are not a test of it.
+- **10 Dec, test.** Eight jumps, one per set, detector unchanged. The node registered six
+  and missed two (recall 6/8, exact 95 % interval 0.35 to 0.97; no false trigger). On the
+  six: bias +0.4 cm (95 % CI −0.8 to 1.5), SD of differences 1.1 cm, limits of agreement
+  −1.7 to 2.4 cm. The agreement target (SD ≤ 2 cm) was met. The detection target (5 of 6
+  in every set) was not, and the six-jump sets of the plan were not run.
+- **Reference error.** A second, automatic frame count differed from my hand labels by
+  an SD of 1.4 frames, about 1.7 cm, so this video cannot show agreement much tighter
+  than that.
+- **Sample rate.** Re-running the detector on 22 stored jumps after averaging down to
+  402, 201, 101 and 50 Hz changed the flight time by a median of 0.2, 0.8, 1.8 and
+  5.2 ms. At every lower rate one to four jumps moved by more than 20 ms, because the
+  smoothing changed which threshold crossing was picked.
+- **Limits.** One athlete, one node, two nights, six test jumps, one rater who had seen
+  the node's readings. The scripts are in `docs/analysis-scripts/`.

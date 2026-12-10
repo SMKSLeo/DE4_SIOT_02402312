@@ -20,7 +20,7 @@ flowchart LR
   end
   subgraph Ctx["Context sources"]
     WH["WHOOP API v2<br/>webhooks + daily pull"]
-    VID["My Jump Lab<br/>240 fps video labels"]
+    VID["My Jump Lab<br/>120 fps video labels"]
     FORM["Check-in and<br/>training-log forms"]
   end
   subgraph App["4 · Analysis and decision"]
@@ -64,8 +64,8 @@ flowchart LR
 
 | Decision | Choice | Reason |
 | --- | --- | --- |
-| Sensor range | ±16 g, ±2000 °/s | Landing impacts at the sacrum reach several g; the course's tennis example kept the ±2 g power-on default and clipped about a quarter of its windows. |
-| Sample rate | 800 Hz | 1.25 ms per sample ≈ 0.2 cm of jump height at a 650 ms flight, finer than one 240 fps video frame (0.66 cm). See [ADR 0002](decisions/0002-imu-configuration.md). |
+| Sensor range | ±16 g, ±2000 °/s | Landing impacts at the hip reach several g; the course's tennis example kept the ±2 g power-on default and clipped about a quarter of its windows. |
+| Sample rate | 800 Hz | 1.25 ms per sample ≈ 0.2 cm of jump height at a 650 ms flight, much finer than one frame of the 120 fps video (about 1.2 cm). See [ADR 0002](decisions/0002-imu-configuration.md). |
 | Read-out | FIFO, headerless gyro+accel frames | The sensor clock times every sample; the CPU only has to empty a 2 KB buffer within about 200 ms. |
 | Time base | Measured rate per set + NTP/RTC | A 1 % clock error would bias height by 2 % (h ∝ t²); each set measures its own rate. |
 | Edge vs cloud | Height, time to take-off, flags on the node; phases and re-analysis in the cloud | Immediate feedback must not depend on the network; raw windows let the analysis improve without re-flashing. [ADR 0003](decisions/0003-edge-cloud-split.md) |
