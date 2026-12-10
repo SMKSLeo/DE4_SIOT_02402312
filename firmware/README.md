@@ -5,7 +5,7 @@ Two Arduino sketches for the **M5StickS3** (ESP32-S3-PICO-1-N8R8, Bosch BMI270 I
 | Sketch | Purpose | Status |
 | --- | --- | --- |
 | [`selftest/`](selftest/) | Day-one bring-up: eight pass/fail checks before the node measures anything | Ready to flash |
-| [`node/`](node/) | The sensing node: 800 Hz IMU capture, on-device CMJ detection, HTTPS upload with store-and-forward | v0.1, compiled in CI, awaiting hardware validation |
+| [`node/`](node/) | The sensing node: 800 Hz IMU capture, on-device CMJ detection, HTTPS upload with store-and-forward | `node-0.2.0`, compiled in CI, tested against video on 9 and 10 Dec 2026 |
 
 Both sketches drive the BMI270 directly over M5Unified's internal I2C bus with the
 same register configuration ([`bmi270.h`](node/src/hs_core/bmi270.h)):
