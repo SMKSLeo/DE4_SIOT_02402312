@@ -16,9 +16,9 @@
 // times with it. Raw data around every jump is kept in PSRAM and uploaded in
 // the HSR1 format (docs/data-format.md) for offline re-analysis.
 //
-// Status: v0.1, compiled in CI, awaiting hardware validation against 240 fps
-// video (docs/validation.md). Detector thresholds are tuned on the first
-// validation sessions.
+// Status: node-0.2.0. Take-off and landing are refined on the vertical
+// component of acceleration (detector v2) and checked against 120 fps video
+// (docs/validation.md).
 
 #include <M5Unified.h>
 
